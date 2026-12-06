@@ -1,0 +1,421 @@
+@import "tailwindcss";
+
+/*
+ * 设计令牌（v0.4.0）—— Apple「Liquid Glass」设计语言
+ * 颜色与材质全部走 CSS 变量，浅色/深色跟随系统 prefers-color-scheme。
+ * Tailwind 令牌（bg-surface、text-sub、border-sep、bg-accent 等）引用这些变量。
+ * 玻璃材质 = 半透明渐变 + backdrop blur/saturate + inset 高光 + 柔和分层阴影，
+ * 只给大容器（顶栏/悬浮底栏/分组卡/胶囊）用，列表行不用，避免滚动掉帧。
+ */
+:root {
+  color-scheme: light;
+  --app-bg: #f2f2f7;          /* iOS systemGroupedBackground */
+  --surface: #ffffff;         /* 分组列表底色 */
+  --surface-2: #f2f2f7;       /* 次级填充 */
+  --ink: #1c1c1e;             /* 主文字 */
+  --sub: #5c5c61;             /* 次级文字（v0.13.2：原 #6e6e73 对分组底仅 4.54:1 压线，加深至 5.96:1） */
+  --faint: #6e6e73;           /* 弱文字（v0.13.2：原 #aeaeb2 对白卡仅 2.21:1、对分组底 1.98:1，远低于小字 4.5:1 线；抬到原 sub 值，白卡 5.07:1 / 分组底 4.54:1 达标） */
+  --sep: rgba(60, 60, 67, 0.14); /* 分隔线 */
+  --accent: #0a6e5c;          /* 强调色：克制的深青绿（品牌延续，降低饱和） */
+  --accent-soft: rgba(10, 110, 92, 0.1);
+  --platform-band: rgba(10, 110, 92, 0.07); /* 平台小标题底带（v0.11.1）：极淡主题青，只落标题行、簇视觉成段 */
+  --danger: #d70015;          /* iOS systemRed（浅色） */
+  --danger-soft: rgba(215, 0, 21, 0.07);
+  --warn-soft: rgba(255, 159, 10, 0.14);
+  --income: #0a6e5c;
+  --expense: #d70015;
+  --glass: rgba(249, 249, 250, 0.82); /* 旧令牌保留（兼容） */
+  --sheet-bg: #ffffff;
+  /* —— Liquid Glass 统一配方（v0.13.3，规范 §2）：只用于功能层（底栏胶囊/滚动态顶栏/弹层/透镜） —— */
+  --glass-fill: rgba(255, 255, 255, 0.58);
+  --glass-fill-strong: rgba(255, 255, 255, 0.78); /* 弹层用：规范值 0.72 按「拿不准就加深填充」上调，保小字对比 */
+  --glass-blur: blur(24px) saturate(1.6);
+  --glass-blur-strong: blur(32px) saturate(1.7);
+  --glass-rim: rgba(255, 255, 255, 0.65);
+  --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0.24, 1);
+  --ease-spring-soft: cubic-bezier(0.34, 1.25, 0.4, 1);
+  /* —— Liquid Glass 材质（浅色）—— */
+  /* 底栏底色（v0.9.3 起为实色不透明）：旧值是 0.74/0.6 的半透明渐变 + backdrop blur，
+     内容在其下方滑过时每帧重采样、且下层文字按权重混入（透叠）。改为与旧玻璃在页面背景上
+     合成后等效的实色，去掉 backdrop-filter，滚动时零重采样。变量名沿用，避免改动引用处。 */
+  --glass-bar-bg: linear-gradient(180deg, #ffffff, #f4f4f6);
+  --glass-card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.68));
+  /* 紧凑条实色（v0.9.3）：总览滚动后的紧凑头部专用，完全不透明、无 backdrop-filter。
+     取色 = v0.9.1 的 hero 玻璃渐变（0.94/0.88 白）在页面背景上合成后的等效实色。 */
+  --hero-solid-bg: linear-gradient(180deg, #ffffff, #f7f7f9);
+  --glass-chip-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0.46));
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-hi: rgba(255, 255, 255, 0.8);
+  --glass-shadow: 0 12px 32px rgba(28, 28, 30, 0.09), 0 2px 8px rgba(28, 28, 30, 0.05);
+  --bar-shadow: 0 18px 44px rgba(28, 28, 30, 0.16), 0 3px 10px rgba(28, 28, 30, 0.08);
+  --sheet-shadow: 0 -16px 48px rgba(28, 28, 30, 0.2);
+  /* 氛围微光：顶部中央 accent 极淡径向光，给玻璃提供可折射的底色 */
+  --glow: radial-gradient(130% 360px at 50% -90px, rgba(10, 110, 92, 0.075), rgba(10, 110, 92, 0) 70%);
+  /* 按钮：自上而下的高光渐变 + 柔和彩色阴影 */
+  --btn-primary-bg: linear-gradient(180deg, #0e7d68, #0a6e5c);
+  --btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(10, 110, 92, 0.26);
+  --btn-danger-bg: linear-gradient(180deg, #de1224, #d70015);
+  --btn-danger-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 20px rgba(215, 0, 21, 0.22);
+  --fab-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -8px 16px rgba(255, 255, 255, 0.12), 0 12px 28px rgba(10, 110, 92, 0.4);
+  --focus-ring: rgba(10, 110, 92, 0.24);
+  /* —— 底栏滑动药丸（v0.12.1）：不透明柔和青底，只做当前 tab 的底衬；不用任何半透明/滤镜，
+     与栏体同守 v0.9.3 结论（实色、零 backdrop-filter）。旧 --lens-* 透镜令牌已整套删除。 */
+  --tab-pill: #dff0eb;
+  /* —— 选项 chip 未选中底（v0.12.1）：实色浅填充。旧 glass-chip 是半透明白渐变，铺在白色
+     Sheet 上等于没底没边（所有者反馈「裸文字看不出能点」）；选项 chip 改走这支实色令牌。 */
+  --chip-bg: #f2f2f7;
+  --ease-apple: cubic-bezier(0.32, 0.72, 0, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --app-bg: #000000;
+    --surface: #1c1c1e;
+    --surface-2: #2c2c2e;
+    --ink: #f5f5f7;
+    --sub: #a1a1a6;
+    --faint: #97979f;           /* v0.13.2：原 #636366 对 #1c1c1e 仅 2.84:1；新值对卡面 5.87:1 / 纯黑 7.24:1 / 次级填充 4.81:1 全达标，仍弱于 sub 一档 */
+    --sep: rgba(84, 84, 88, 0.55);
+    --accent: #4cc2ab;
+    --accent-soft: rgba(76, 194, 171, 0.14);
+    --platform-band: rgba(76, 194, 171, 0.11); /* 平台小标题底带（v0.11.1，深色略增透明度保可见） */
+    --danger: #ff6961;
+    --danger-soft: rgba(255, 105, 97, 0.12);
+    --warn-soft: rgba(255, 159, 10, 0.16);
+    --income: #4cc2ab;
+    --expense: #ff6961;
+    --glass: rgba(22, 22, 23, 0.82);
+    --sheet-bg: #1c1c1e;
+    /* —— Liquid Glass 统一配方（v0.13.3，深色） —— */
+    --glass-fill: rgba(28, 28, 32, 0.58);
+    --glass-fill-strong: rgba(36, 36, 40, 0.82);
+    --glass-blur: blur(24px) saturate(1.6);
+    --glass-blur-strong: blur(32px) saturate(1.7);
+    --glass-rim: rgba(255, 255, 255, 0.28);
+    --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0) 55%);
+    --ease-spring: cubic-bezier(0.32, 0.72, 0.24, 1);
+    --ease-spring-soft: cubic-bezier(0.34, 1.25, 0.4, 1);
+    /* —— Liquid Glass 材质（深色：深灰半透明、高光减弱、阴影加深）—— */
+    --glass-bar-bg: linear-gradient(180deg, #38383a, #28282a); /* v0.9.3：实色（旧半透明值在深色内容上合成的等效色） */
+    --glass-card-bg: linear-gradient(180deg, rgba(46, 46, 48, 0.72), rgba(30, 30, 32, 0.6));
+    --hero-solid-bg: linear-gradient(180deg, #2e2e30, #202022); /* v0.9.3：紧凑条实色 = 旧 hero 玻璃（0.9/0.86 深灰）在黑背景上合成的等效色 */
+    --glass-chip-bg: linear-gradient(180deg, rgba(74, 74, 76, 0.5), rgba(58, 58, 60, 0.36));
+    --glass-border: rgba(255, 255, 255, 0.15);
+    --glass-hi: rgba(255, 255, 255, 0.13);
+    --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.35);
+    --bar-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 3px 10px rgba(0, 0, 0, 0.42);
+    --sheet-shadow: 0 -16px 48px rgba(0, 0, 0, 0.55);
+    --glow: radial-gradient(130% 360px at 50% -90px, rgba(76, 194, 171, 0.05), rgba(76, 194, 171, 0) 70%);
+    --btn-primary-bg: linear-gradient(180deg, #55c7ae, #3fb199);
+    --btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 20px rgba(0, 0, 0, 0.35);
+    --btn-danger-bg: linear-gradient(180deg, #ff7d75, #ff6961);
+    --btn-danger-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(0, 0, 0, 0.35);
+    --fab-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -8px 16px rgba(255, 255, 255, 0.1), 0 12px 28px rgba(0, 0, 0, 0.5);
+    --focus-ring: rgba(76, 194, 171, 0.3);
+    /* —— 底栏滑动药丸（v0.12.1，深色）：深青底，在黑底栏体上仍可辨认且不刺眼 —— */
+    --tab-pill: #17352e;
+    /* —— 选项 chip 未选中底（v0.12.1，深色）：Sheet 底是 #1c1c1e，chip 必须更亮一档才成容器 —— */
+    --chip-bg: #2c2c2e;
+  }
+}
+
+@theme inline {
+  --color-appbg: var(--app-bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-sub: var(--sub);
+  --color-faint: var(--faint);
+  --color-sep: var(--sep);
+  --color-accent: var(--accent);
+  --color-accentsoft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-dangersoft: var(--danger-soft);
+  --color-warnsoft: var(--warn-soft);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --color-glass: var(--glass);
+  --color-sheet: var(--sheet-bg);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+}
+
+html, body, #root { height: 100%; }
+/* App 化（v0.13.1）：禁止下拉刷新/橡皮筋回弹，两个轴都关（原 body 只有 overscroll-behavior-y） */
+html, body { overscroll-behavior: none; }
+body {
+  margin: 0;
+  background-color: var(--app-bg);
+  background-image: var(--glow);
+  background-repeat: no-repeat;
+  background-position: top center;
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: hidden;
+  /* App 化（v0.13.1）：点按不闪灰块；UI 整体禁选字、禁系统长按菜单（拷贝/查询/翻译），
+     长按手势全部由 App 自己的指针计时接管（账户行/分类 chip/向导清单）。表单元素的恢复在下方单独声明。 */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  /* App 化（v0.13.1）：消除点按延迟与双击缩放。底栏药丸拖动面是内联 touch-action:none
+     （优先级高于本规则，且浏览器手势判定取目标祖先链交集），拖动不受影响；
+     长按 500ms 指针计时不依赖 touch-action，同样不受影响。 */
+  touch-action: manipulation;
+}
+/* iOS：输入框字号 >= 16px 避免自动放大；日期控件限制宽度防止 390 屏横向溢出 */
+input, select, textarea {
+  font-size: 16px;
+  max-width: 100%;
+}
+/* App 化（v0.13.1）：表单元素显式恢复选字/长按菜单——金额、名称、API 密钥等输入必须能
+   正常编辑、选中、粘贴，不受 body 全局禁选字影响。 */
+input, textarea, select, [contenteditable] {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+input[type="datetime-local"],
+input[type="date"] {
+  /* iOS Safari 的日期控件有原生最小宽度，会撑出容器（真机实测溢出卡片）：
+     去掉原生外观后按普通输入框排版，点按仍唤起系统日期选择器 */
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+input[type="datetime-local"]::-webkit-date-and-time-value,
+input[type="date"]::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
+}
+input[type="datetime-local"]::-webkit-datetime-edit,
+input[type="date"]::-webkit-datetime-edit {
+  padding: 0;
+}
+/* App 化（v0.13.1）：可点元素统一 manipulation（消除点按延迟/双击缩放）。
+   已有手势面不覆盖：底栏药丸拖动面在 App.tsx 内联声明 touch-action:none，优先级最高、
+   且手势判定取祖先链交集，拖动与长按计时均保持原行为。 */
+button, a, [role="button"], .press { touch-action: manipulation; }
+.pt-safe { padding-top: env(safe-area-inset-top); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* 大标题/英雄数字：SF Pro Display + 紧缩字距 */
+.font-display {
+  font-family: -apple-system, "SF Pro Display", BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  letter-spacing: -0.02em;
+}
+
+/* 账户行分类图标瓦片（v0.9.0）：iOS 系统色，浅/深双套，白色字形两边都成立。
+   自定义分类不用此类，底色走 catColor 内联（见 lib/categoryIcon.ts）。 */
+.tile-cash { background: #ff9500; }
+.tile-bank { background: #007aff; }
+.tile-wechat { background: #34c759; }
+.tile-alipay { background: #5ac8fa; }
+.tile-ecny { background: #ff3b30; }
+.tile-fund { background: #af52de; }
+.tile-stock { background: #ff2d55; }
+.tile-exchange { background: #00c7be; }
+.tile-other { background: #8e8e93; }
+@media (prefers-color-scheme: dark) {
+  .tile-cash { background: #ff9f0a; }
+  .tile-bank { background: #0a84ff; }
+  .tile-wechat { background: #30d158; }
+  .tile-alipay { background: #64d2ff; }
+  .tile-ecny { background: #ff453a; }
+  .tile-fund { background: #bf5af2; }
+  .tile-stock { background: #ff375f; }
+  .tile-exchange { background: #2fb3ab; } /* 系统 teal 深色原值 #63e6e2 对白字的对比不足，略加深 */
+  .tile-other { background: #98989f; }
+}
+
+/* —— Liquid Glass 材质工具类 —— */
+/* 顶栏已整体删除（v0.13.4）：原 .app-bar（与页面同层无缝）与 .app-bar-scrolled（v0.13.3 滚动态玻璃）
+   随 header 元素一并移除，顶部安全区避让改由 App 的 main 内边距承担，此处不再保留顶栏材质。 */
+/* 底栏（v0.9.3 起实色化）：原为玻璃胶囊（半透明 + backdrop blur 24px）。它与旧 hero 同病——
+   fixed 悬浮、内容持续从其下方滑过，backdrop 每帧重采样且底色半透明可透字（真机截图里底栏处
+   亦能看到下层账户行文字）。底栏尺寸虽恒定，但「一直闪」的诉求下不留同类隐患：改实色底
+   （--glass-bar-bg 已换成不透明等效色），保留内描边/高光/投影，视觉轮廓不变、仅失去透光感。 */
+/* 悬浮胶囊导航（v0.13.3）：形状/定位在 App.tsx（左右 16px、悬浮于安全区上 12px、圆角 999px）。
+   玻璃层由 ::before 承载（填充 + backdrop blur + rim + 顶部高光带 + 外投影），栏体本身只负责
+   布局——与 v0.9.3 起底栏自身的 backdrop 口径互不干扰，玻璃采样只发生在伪元素层。
+   注：本轮按 Liquid Glass 更新轮规范恢复底栏透光玻璃， supersede v0.9.3 的栏体实色结论
+   （该结论针对的旧胶囊实现；本轮胶囊悬浮于内容之上、页面底部留白已加大）。 */
+.glass-pill {
+  isolation: isolate;
+}
+.glass-pill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-highlight), var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(255, 255, 255, 0.16), var(--bar-shadow);
+  pointer-events: none;
+}
+/* 底栏滑动药丸（v0.12.1）：栏内 50px 高、全圆角的实色底衬，垂直居中于 66px 栏体
+   （top = (66−50)/2 = 8px）；横向位置/宽度由 App 内联 style 给（left/width/transform），
+   背景只用不透明 --tab-pill，无滤镜、无阴影——就是一枚安静的指示药丸。 */
+.tab-pill {
+  top: 8px;
+  height: 50px;
+  border-radius: 999px;
+  /* 玻璃透镜（v0.13.3）：基底仍是实色 --tab-pill（浅 #dff0eb / 深 #17352e 不变），
+     上叠一层自上而下的镜面高光渐变 + rim 环 + 顶部高光线 + 轻投影，成透镜质感；
+     滑动曲线换 --ease-spring（App.tsx 内联 transition 同步）。 */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 55%), var(--tab-pill);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 8px rgba(28, 28, 30, 0.1);
+  will-change: transform;
+}
+@media (prefers-color-scheme: dark) {
+  .tab-pill {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 55%), var(--tab-pill);
+    box-shadow: inset 0 0 0 1px var(--glass-rim), inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 8px rgba(0, 0, 0, 0.35);
+  }
+}
+/* 选项 chip 未选中态（v0.12.1）：实色填充 + 一圈 inset 分隔线描边，容器边界在浅/深色下都明确；
+   只用于「选一个」的选项组（账户类型、向导六清单、基金渠道），选中态仍走 .btn-primary 青底白字。
+   .glass-chip 本身不动（顶栏徽标、持仓小标签等展示型 chip 继续用它）。 */
+.chip-option {
+  background: var(--chip-bg);
+  box-shadow: inset 0 0 0 1px var(--sep);
+}
+/* 禁选字 + 禁系统长按菜单（v0.13.1）：只给总览账户行这类「整块可点」的行元素用——
+   长按手势由行自己的指针计时接管，不让 iOS 的文本选择（拷贝/查询/翻译、蓝色选字手柄）抢走。
+   不全局应用：表单输入框、计划页输入等需要选字/编辑的地方不受影响。 */
+.no-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* 总览紧凑条（v0.9.3）：完全不透明的固定头部底——无 backdrop-filter，滚动任意中间帧不透下层内容 */
+.hero-solid {
+  background: var(--hero-solid-bg);
+  box-shadow: inset 0 0 0 1px var(--glass-border), inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
+}
+/* v0.13.2（苹果规范试点）：内容层去玻璃。HIG 口径里 Liquid Glass 只属于功能层
+   （顶栏/底栏/sheet），内容层卡片与 chip 用玻璃是层错位，且与 v0.9.3「栏体实色化」
+   的既有结论同族（半透明 + backdrop 在滚动时重采样、透字）。类名保留（引用处不动），
+   材质改为实色面：卡片走 --surface 分组卡面，chip 走 --chip-bg 实色填充 + 分隔线描边
+   （与 .chip-option 同手法）；内描边/高光/投影保留，视觉轮廓不变。玻璃令牌
+   --glass-card-bg / --glass-chip-bg 自此无引用，保留定义备查。 */
+.glass-card {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--glass-border), inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
+}
+.glass-chip {
+  background: var(--chip-bg);
+  box-shadow: inset 0 0 0 1px var(--sep);
+}
+
+/* 按钮高光渐变 */
+.btn-primary { background: var(--btn-primary-bg); box-shadow: var(--btn-primary-shadow); }
+.btn-danger { background: var(--btn-danger-bg); box-shadow: var(--btn-danger-shadow); }
+.fab-glass { background: var(--btn-primary-bg); box-shadow: var(--fab-shadow); }
+
+/* 按压反馈（全局统一，v0.13.3 按规范 §4）：scale .96 spring 回弹 + 高光辉光
+   （brightness 上扬，filter 过渡拉长到 0.65s 模拟松开后辉光衰减） */
+.press { transition: transform 0.2s var(--ease-spring-soft), opacity 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease, filter 0.65s ease; }
+.press:active { transform: scale(0.96); filter: brightness(1.07); }
+
+/* iOS 式 hairline 分隔（0.5px 观感）：独立分隔条 / 列表行间 inset 分隔。
+   行间分隔从行内容左边缘起（--rows-inset 控制缩进，有前导图标的行把缩进设为图标+间距宽）。 */
+.hairline { height: 1px; background: var(--sep); transform: scaleY(0.5); transform-origin: top; }
+.rows-inset { --rows-inset: 0px; }
+.rows-inset > * { position: relative; }
+.rows-inset > * + *::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--rows-inset);
+  height: 1px;
+  background: var(--sep);
+  transform: scaleY(0.5);
+  transform-origin: top;
+  pointer-events: none;
+}
+
+/* Tab 切换：内容淡入 + 轻微上移（挂载时触发，切换 Tab 时新页根元素重新挂载、自动重跑一次）。
+   上移用 margin-top 而不用 transform：带 transform 的祖先会成为 position:fixed 元素的包含块，
+   动画期间总览的 FAB 会被拽到页面中间、动画结束才弹回右下角（v0.6.1 修复）；margin 不建包含块，
+   视觉等效（从下方 6px 处升起）且不影响任何 fixed 后代。时长 200ms、ease-out（v0.13.1）。 */
+@keyframes rise-in {
+  from { opacity: 0; margin-top: 6px; }
+  to { opacity: 1; margin-top: 0; }
+}
+main > * { animation: rise-in 0.2s ease-out; }
+
+/* Sheet 入场：上滑 + 淡入；遮罩淡入并轻微模糊 */
+@keyframes sheet-in {
+  from { opacity: 0.5; transform: translateY(56px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.sheet-panel { animation: sheet-in 0.32s var(--ease-spring); }
+/* 弹层玻璃化（v0.13.3，规范 §5）：strong 配方 + rim + 顶部高光带。
+   高光带做成背景渐变层（随面板自身背景走，不随内容滚动）；填充不透明度已上调保对比。 */
+.sheet-glass {
+  background: var(--glass-highlight), var(--glass-fill-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+  backdrop-filter: var(--glass-blur-strong);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), inset 0 1px 0 rgba(255, 255, 255, 0.55), var(--sheet-shadow);
+}
+/* Sheet 内粘性头：同配方玻璃，内容从其下滚过时被模糊（头部文字区底色即 strong 填充，对比达标） */
+.sheet-glass-head {
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+  backdrop-filter: var(--glass-blur-strong);
+}
+/* 全屏页（工资计划/月度报告） sticky 头玻璃化：同 strong 配方 */
+.glass-head {
+  background: var(--glass-highlight), var(--glass-fill-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+  backdrop-filter: var(--glass-blur-strong);
+  box-shadow: inset 0 -1px 0 var(--glass-rim);
+}
+/* Toast 玻璃化（v0.13.3）：strong 配方 + rim，文字走墨色保证对比 */
+.toast-glass {
+  background: var(--glass-highlight), var(--glass-fill-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+  backdrop-filter: var(--glass-blur-strong);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 8px 24px rgba(28, 28, 30, 0.16);
+  color: var(--ink);
+}
+.sheet-overlay { animation: fade-in 0.25s ease; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+
+@media (prefers-reduced-motion: reduce) {
+  main > *, .sheet-panel, .sheet-overlay { animation: none; }
+  .press { transition: none; }
+  .press:active { transform: none; filter: none; }
+  .tab-pill { transition: none !important; }
+  /* 紧凑条显隐过渡是内联样式，媒体查询需 !important 才能压过它（与 .tab-pill 同手法） */
+  .compact-bar { transition: none !important; }
+}
+
+/* 无障碍回退（v0.13.3，规范 §6）：减少透明度 / 高对比时玻璃面回退不透明语义背景、去 backdrop-filter */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-pill::before { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .sheet-glass, .sheet-glass-head, .glass-head, .toast-glass { background: var(--sheet-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .tab-pill { background: var(--tab-pill); }
+}
+@media (prefers-contrast: more) {
+  .glass-pill::before { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--sep), var(--bar-shadow); }
+  .sheet-glass, .sheet-glass-head, .glass-head, .toast-glass { background: var(--sheet-bg); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--sep), var(--sheet-shadow); }
+  .tab-pill { background: var(--tab-pill); box-shadow: inset 0 0 0 1px var(--sep); }
+}
