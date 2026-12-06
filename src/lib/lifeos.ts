@@ -18,7 +18,7 @@ import { dayKey, endOfDay, startOfDay } from './time';
 export const LIFEOS_SOURCE = 'lifeos.money-where' as const;
 export const EXCHANGE_FORMAT = 'lifeos-exchange' as const;
 export const PROTOCOL_VERSION = '0.1.2' as const;
-export const APP_VERSION = '0.13.5';
+export const APP_VERSION = '0.13.6';
 
 export type LifeosScope = 'daily_total_snapshot' | 'balance_change' | 'cashflow_event';
 export const LIFEOS_SCOPES: { scope: LifeosScope; label: string; desc: string }[] = [

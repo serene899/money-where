@@ -1659,7 +1659,7 @@ try {
       const br = document.querySelector('[data-nav-tab="history"]')?.getBoundingClientRect();
       return { tab: pill.getAttribute('data-pill-tab'), h: r.height, w: r.width, btnW: br?.width ?? 0, centerGap: br ? Math.abs(r.x + r.width / 2 - (br.x + br.width / 2)) : -1 };
     });
-    rec('底栏药丸拖动：拖到历史时药丸跟随到历史 tab（高 50px、宽 = tab 宽 −12、与历史按钮中心对齐）', !!pillMid && pillMid.tab === 'history' && Math.abs(pillMid.h - 50) <= 1 && Math.abs(pillMid.w - (pillMid.btnW - 12)) <= 2 && pillMid.centerGap <= 3, JSON.stringify(pillMid));
+    rec('底栏药丸拖动：拖到历史时药丸跟随到历史 tab（阅迹式全宽指示块、与历史按钮中心对齐）', !!pillMid && pillMid.tab === 'history' && pillMid.h >= 48 && pillMid.h <= 56 && Math.abs(pillMid.w - pillMid.btnW) <= 3 && pillMid.centerGap <= 3, JSON.stringify(pillMid));
     const navEl2 = await page.waitForSelector('nav');
     await clipShot('61-底栏药丸-拖动中间帧', navEl2);
     await page.mouse.up();

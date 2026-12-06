@@ -48,7 +48,7 @@ const TABS: { id: Tab; label: string; Icon: ComponentType<{ className?: string }
 
 const NAV_PAD = 6; // p-1.5
 const NAV_GAP = 4; // gap-1
-const DRAG_THRESHOLD = 8; // px：超过才算拖动（小于此值走普通点按 click）
+const DRAG_THRESHOLD = 6; // px：超过才算拖动（小于此值走普通点按 click；对齐阅迹）
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('overview');
@@ -88,17 +88,13 @@ export default function App() {
     void backfillAccountPlatforms().catch(() => undefined);
   }, [data]);
 
-  // ---- 底栏滑动药丸（v0.12.1 改版，替代 v0.11.0 的液态玻璃透镜）：
-  // 所有者真机反馈透镜「好丑」——凸出的半透明泡泡透出下层账户内容、左缘溢出栏体、克隆图标
-  // 与本体并存的机制也绕。整体删除透镜（泡泡/彩虹光晕/克隆图标/拉伸倾斜形变全删），改为
-  // 人生K线图同款的栏内滑动药丸：实色柔和青底（--tab-pill 不透明）、位于当前 tab 身后，
-  // 点按切换时弹簧滑动，横向拖动时 1:1 跟随手指、松手就近吸附切换。
-  // v0.13.3：栏体升级为悬浮玻璃胶囊（玻璃层由 .glass-pill::before 承载，药丸升级为带 rim
-  // 高光的玻璃透镜、滑动曲线换 --ease-spring）；拖动后 350ms 点击抑制（防拖动尾巴误触）不动。
+  // ---- 底栏对齐阅迹（v0.13.6）：悬浮玻璃胶囊 + 3D 液态指示块（拖动拉伸/倾斜、弹簧吸附）。
+  // 各 Tab 文案/图标/主题青不变；保留 data-tab-pill / data-pill-tab / data-nav-tab 供 e2e。
   const barRef = useRef<HTMLDivElement>(null);
   const [segW, setSegW] = useState(0);
-  const [dragX, setDragXState] = useState<number | null>(null);
-  const dragXRef = useRef<number | null>(null);
+  const [drag, setDragState] = useState<{ x: number; stretch: number; skew: number } | null>(null);
+  const dragRef = useRef<{ x: number; stretch: number; skew: number } | null>(null);
+  const [pressed, setPressed] = useState(false);
   const tabRef = useRef(tab);
   tabRef.current = tab;
   const suppressClickAt = useRef(0);
@@ -115,36 +111,45 @@ export default function App() {
 
   const step = segW + NAV_GAP;
   const tabIdx = TABS.findIndex((t) => t.id === tab);
-  const dragging = dragX !== null;
-  const pillX = dragX ?? tabIdx * step;
+  const dragging = drag !== null;
+  const pillX = drag ? drag.x : tabIdx * step;
+  const pillStretch = drag ? drag.stretch : 1;
+  const pillSkew = drag ? drag.skew : 0;
   // 药丸当前所在 tab：静止时是选中项，拖动时按药丸位置就近取整（e2e 与 data-pill-tab 依赖此口径）
   const pillIdx = segW > 0 && step > 0 ? Math.min(TABS.length - 1, Math.max(0, Math.round(pillX / step))) : tabIdx;
   const pillTab = TABS[pillIdx];
 
-  function setDragX(v: number | null) {
-    dragXRef.current = v;
-    setDragXState(v);
+  function setDrag(v: { x: number; stretch: number; skew: number } | null) {
+    dragRef.current = v;
+    setDragState(v);
   }
 
   function onNavPointerDown(e: React.PointerEvent) {
     if (!segW || e.button > 0) return;
-    const d = { startX: e.clientX, baseX: TABS.findIndex((t) => t.id === tabRef.current) * step, moved: false };
+    setPressed(true);
+    const d = { startX: e.clientX, baseX: TABS.findIndex((t) => t.id === tabRef.current) * step, moved: false, lastX: e.clientX, lastT: performance.now(), skew: 0 };
     const maxX = (TABS.length - 1) * step;
     const move = (ev: PointerEvent) => {
       const dx = ev.clientX - d.startX;
       if (Math.abs(dx) > DRAG_THRESHOLD) d.moved = true;
-      setDragX(Math.min(Math.max(d.baseX + dx, 0), maxX));
+      const now = performance.now();
+      const vel = (ev.clientX - d.lastX) / Math.max(1, now - d.lastT);
+      d.lastX = ev.clientX;
+      d.lastT = now;
+      d.skew = d.skew * 0.55 + Math.min(7, Math.max(-7, vel * 5)) * 0.45;
+      const stretch = 1 + Math.min(1.5, Math.abs(dx) / step) * 0.13;
+      setDrag({ x: Math.min(Math.max(d.baseX + dx, 0), maxX), stretch, skew: d.skew });
     };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
-      const cur = dragXRef.current;
-      setDragX(null);
-      if (d.moved && cur !== null && step > 0) {
-        // 拖动过：吞掉紧随其后的 click，就近吸附切换
+      setPressed(false);
+      const cur = dragRef.current;
+      setDrag(null);
+      if (d.moved && cur && step > 0) {
         suppressClickAt.current = Date.now();
-        const target = Math.min(TABS.length - 1, Math.max(0, Math.round(cur / step)));
+        const target = Math.min(TABS.length - 1, Math.max(0, Math.round(cur.x / step)));
         if (TABS[target].id !== tabRef.current) setTab(TABS[target].id);
       }
     };
@@ -154,9 +159,10 @@ export default function App() {
   }
 
   function onTabClick(id: Tab) {
-    if (Date.now() - suppressClickAt.current < 350) return; // 刚拖动过，这次 click 是拖动的尾巴
+    if (Date.now() - suppressClickAt.current < 350) return;
     setTab(id);
   }
+
 
   return (
     <div className="mx-auto flex min-h-full max-w-lg flex-col">
@@ -182,41 +188,57 @@ export default function App() {
           <Settings data={data} />
         )}
       </main>
-      <nav className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-30">
-        <div ref={barRef} className="glass-pill relative mx-auto flex max-w-lg gap-1 rounded-full p-1.5" style={{ touchAction: 'none' }} onPointerDown={onNavPointerDown}>
-          {/* 滑动药丸（v0.12.1）：栏内实色药丸（高 50px、宽 = 单 tab 宽 −12、--tab-pill 不透明底），
-              位于当前 tab 的图标+文字身后；transform 驱动位置：拖动时无过渡 1:1 跟手，
-              静止/点按切换时弹簧曲线滑过去。pointer-events-none 不挡点按。 */}
+      <nav
+        className="fixed inset-x-0 z-40"
+        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
+        aria-label="主导航"
+      >
+        <div className="mx-auto max-w-lg px-4">
           <div
-            aria-hidden
-            data-tab-pill
-            data-pill-tab={pillTab.id}
-            className="tab-pill pointer-events-none absolute z-0"
-            style={{
-              left: NAV_PAD + 6,
-              width: segW ? segW - 12 : undefined,
-              opacity: segW ? 1 : 0,
-              transform: `translateX(${pillX}px)`,
-              transition: dragging ? 'none' : 'transform 0.34s cubic-bezier(0.32, 0.72, 0.24, 1)',
-            }}
-          />
-          {TABS.map((t) => {
-            const activeTab = tab === t.id;
-            const Icon = t.Icon;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                data-nav-tab={t.id}
-                onClick={() => onTabClick(t.id)}
-                aria-current={activeTab ? 'page' : undefined}
-                className={`press relative z-10 flex min-h-[54px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] [transition-timing-function:var(--ease-spring)] ${activeTab ? 'font-semibold text-accent' : 'text-sub'}`}
-              >
-                <Icon className="h-6 w-6" />
-                <span>{t.label}</span>
-              </button>
-            );
-          })}
+            ref={barRef}
+            className="glass-pill glass-nav relative flex gap-1 rounded-[999px] p-1.5"
+            style={{ touchAction: 'none' }}
+            onPointerDown={onNavPointerDown}
+          >
+            <div
+              aria-hidden
+              data-tab-pill
+              data-pill-tab={pillTab.id}
+              data-testid="nav-pill"
+              className="nav-pill-3d pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 z-0 rounded-[999px]"
+              style={{
+                width: segW ? segW : undefined,
+                opacity: segW ? 1 : 0,
+                transform: `translateX(${pillX}px) scaleX(${dragging ? pillStretch : pressed ? 1.05 : 1}) scaleY(${dragging ? 1 - (pillStretch - 1) * 0.35 : pressed ? 1.03 : 1}) skewX(${pillSkew}deg)`,
+                filter: dragging || pressed ? 'brightness(1.08)' : undefined,
+                transition: dragging
+                  ? 'none'
+                  : pressed
+                    ? 'transform 0.18s ease-out, filter 0.18s ease-out'
+                    : 'transform 0.38s cubic-bezier(0.32, 0.72, 0.24, 1), filter 0.65s ease-out',
+              }}
+            >
+              <span className="nav-pill-gloss" />
+              <span className="nav-pill-caustic" />
+            </div>
+            {TABS.map((t) => {
+              const activeTab = tab === t.id;
+              const Icon = t.Icon;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  data-nav-tab={t.id}
+                  onClick={() => onTabClick(t.id)}
+                  aria-current={activeTab ? 'page' : undefined}
+                  className={`press relative z-10 flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11.5px] transition-colors ${activeTab ? 'font-semibold text-accent' : 'text-ink/62'}`}
+                >
+                  <Icon className="h-6 w-6" />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </nav>
     </div>
