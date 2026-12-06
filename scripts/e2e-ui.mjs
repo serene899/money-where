@@ -1363,8 +1363,8 @@ try {
     // 汇率页文案与 R-4 对齐 + 页脚版本
     const ratesCopy = await page.evaluate(() => document.body.innerText.includes('切换显示币种时会自动换算过去用'));
     rec('汇率页文案：说明手填汇率跨显示币种自动换算（R-4）', ratesCopy);
-    const verOk = await page.evaluate(() => document.body.innerText.includes('钱在哪 v0.13.4'));
-    rec('数据页页脚版本为 v0.13.4', verOk);
+    const verOk = await page.evaluate(() => document.body.innerText.includes('钱在哪 v0.13.5'));
+    rec('数据页页脚版本为 v0.13.5', verOk);
     // 用当前 IDB 数据组装一份「旧版备份」（无 checksum / appVersion / dbVersion）→ 走预览/导入/撤销全流程
     const legacy = await page.evaluate(async () => {
       const db = await new Promise((res, rej) => {

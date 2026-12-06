@@ -26,13 +26,15 @@
   --expense: #d70015;
   --glass: rgba(249, 249, 250, 0.82); /* 旧令牌保留（兼容） */
   --sheet-bg: #ffffff;
-  /* —— Liquid Glass 统一配方（v0.13.3，规范 §2）：只用于功能层（底栏胶囊/滚动态顶栏/弹层/透镜） —— */
-  --glass-fill: rgba(255, 255, 255, 0.58);
-  --glass-fill-strong: rgba(255, 255, 255, 0.78); /* 弹层用：规范值 0.72 按「拿不准就加深填充」上调，保小字对比 */
-  --glass-blur: blur(24px) saturate(1.6);
-  --glass-blur-strong: blur(32px) saturate(1.7);
-  --glass-rim: rgba(255, 255, 255, 0.65);
-  --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%);
+  /* —— Liquid Glass 加深轮（v0.13.5，仅显示层）：只用于功能层（底栏胶囊/弹层/透镜）；内容卡保持实色。
+     iPhone Safari：填充略加深 + 双沿 rim；伪元素玻璃层加合成提示。图标引用未动。 —— */
+  --glass-fill: rgba(255, 255, 255, 0.66);
+  --glass-fill-strong: rgba(255, 255, 255, 0.84); /* 弹层用，保小字对比 ≥4.5:1 */
+  --glass-blur: blur(28px) saturate(1.7);
+  --glass-blur-strong: blur(40px) saturate(1.85);
+  --glass-rim: rgba(255, 255, 255, 0.72);
+  --glass-rim-outer: rgba(28, 28, 30, 0.06);
+  --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 55%);
   --ease-spring: cubic-bezier(0.32, 0.72, 0.24, 1);
   --ease-spring-soft: cubic-bezier(0.34, 1.25, 0.4, 1);
   /* —— Liquid Glass 材质（浅色）—— */
@@ -88,13 +90,14 @@
     --expense: #ff6961;
     --glass: rgba(22, 22, 23, 0.82);
     --sheet-bg: #1c1c1e;
-    /* —— Liquid Glass 统一配方（v0.13.3，深色） —— */
-    --glass-fill: rgba(28, 28, 32, 0.58);
-    --glass-fill-strong: rgba(36, 36, 40, 0.82);
-    --glass-blur: blur(24px) saturate(1.6);
-    --glass-blur-strong: blur(32px) saturate(1.7);
-    --glass-rim: rgba(255, 255, 255, 0.28);
-    --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0) 55%);
+    /* —— Liquid Glass 加深轮（v0.13.5，深色） —— */
+    --glass-fill: rgba(28, 28, 32, 0.7);
+    --glass-fill-strong: rgba(36, 36, 40, 0.88);
+    --glass-blur: blur(28px) saturate(1.7);
+    --glass-blur-strong: blur(40px) saturate(1.85);
+    --glass-rim: rgba(255, 255, 255, 0.34);
+    --glass-rim-outer: rgba(0, 0, 0, 0.45);
+    --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%);
     --ease-spring: cubic-bezier(0.32, 0.72, 0.24, 1);
     --ease-spring-soft: cubic-bezier(0.34, 1.25, 0.4, 1);
     /* —— Liquid Glass 材质（深色：深灰半透明、高光减弱、阴影加深）—— */
@@ -262,8 +265,16 @@ button, a, [role="button"], .press { touch-action: manipulation; }
   background: var(--glass-highlight), var(--glass-fill);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-  box-shadow: inset 0 0 0 1px var(--glass-rim), inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(255, 255, 255, 0.16), var(--bar-shadow);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-rim),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18),
+    0 0 0 0.5px var(--glass-rim-outer),
+    var(--bar-shadow);
   pointer-events: none;
+  isolation: isolate;
+  -webkit-transform: translate3d(0, 0, 0);
+  transform: translate3d(0, 0, 0);
 }
 /* 底栏滑动药丸（v0.12.1）：栏内 50px 高、全圆角的实色底衬，垂直居中于 66px 栏体
    （top = (66−50)/2 = 8px）；横向位置/宽度由 App 内联 style 给（left/width/transform），
@@ -374,28 +385,39 @@ main > * { animation: rise-in 0.2s ease-out; }
   background: var(--glass-highlight), var(--glass-fill-strong);
   -webkit-backdrop-filter: var(--glass-blur-strong);
   backdrop-filter: var(--glass-blur-strong);
-  box-shadow: inset 0 0 0 1px var(--glass-rim), inset 0 1px 0 rgba(255, 255, 255, 0.55), var(--sheet-shadow);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-rim),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 0 0 0.5px var(--glass-rim-outer),
+    var(--sheet-shadow);
+  isolation: isolate;
+  /* sheet 进出场用 transform，这里不加 translate3d，避免打架 */
 }
 /* Sheet 内粘性头：同配方玻璃，内容从其下滚过时被模糊（头部文字区底色即 strong 填充，对比达标） */
 .sheet-glass-head {
   background: var(--glass-fill-strong);
   -webkit-backdrop-filter: var(--glass-blur-strong);
   backdrop-filter: var(--glass-blur-strong);
+  isolation: isolate;
 }
 /* 全屏页（工资计划/月度报告） sticky 头玻璃化：同 strong 配方 */
 .glass-head {
   background: var(--glass-highlight), var(--glass-fill-strong);
   -webkit-backdrop-filter: var(--glass-blur-strong);
   backdrop-filter: var(--glass-blur-strong);
-  box-shadow: inset 0 -1px 0 var(--glass-rim);
+  box-shadow: inset 0 -1px 0 var(--glass-rim), 0 0 0 0.5px var(--glass-rim-outer);
+  isolation: isolate;
+  -webkit-transform: translate3d(0, 0, 0);
+  transform: translate3d(0, 0, 0);
 }
-/* Toast 玻璃化（v0.13.3）：strong 配方 + rim，文字走墨色保证对比 */
+/* Toast 玻璃化：strong 配方 + rim，文字走墨色保证对比 */
 .toast-glass {
   background: var(--glass-highlight), var(--glass-fill-strong);
   -webkit-backdrop-filter: var(--glass-blur-strong);
   backdrop-filter: var(--glass-blur-strong);
-  box-shadow: inset 0 0 0 1px var(--glass-rim), inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 8px 24px rgba(28, 28, 30, 0.16);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 0 0.5px var(--glass-rim-outer), 0 8px 24px rgba(28, 28, 30, 0.16);
   color: var(--ink);
+  isolation: isolate;
 }
 .sheet-overlay { animation: fade-in 0.25s ease; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 
