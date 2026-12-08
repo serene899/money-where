@@ -110,13 +110,44 @@ function BackupSection({ data }: { data: AppData }) {
   const [pickedName, setPickedName] = useState('');
   const [importCheck, setImportCheck] = useState<SelfCheckIssue[] | null>(null);
   const [confirmUndo, setConfirmUndo] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
   const snapshot = parsePreImportSnapshot(data.settings.find((s) => s.key === PRE_IMPORT_SNAPSHOT_KEY)?.value);
+
+  async function ingestBackupText(text: string, label: string) {
+    setIncoming(null);
+    setPreview(null);
+    setDetails(null);
+    setWarnings([]);
+    setErrors([]);
+    setImportCheck(null);
+    setConfirmReplace(false);
+    setPickedName(label);
+    try {
+      const r = parseBackup(text);
+      if (!r.ok) return setErrors(r.errors);
+      setIncoming(r.backup);
+      setHasChecksum(r.hasChecksum);
+      setWarnings(r.warnings);
+      setPreview(await previewImport(r.backup));
+      setDetails(await previewImportDetails(r.backup, mode));
+    } catch (e) {
+      setErrors([errMsg(e) || '读取备份失败']);
+    }
+  }
 
   return (
     <Card>
       <div id="backup-section" className="scroll-mt-24">
       <SectionHead glyph="⇩" bg="#5e5ce6">备份与恢复</SectionHead>
       <p className="mt-1 text-sm text-sub">数据只存在这台设备的浏览器里。建议每次大更新后导出一次完整备份，存到“文件”或 iCloud 云盘。备份文件带完整性校验，内容被改动后导入会被拒绝。</p>
+      <div className="mt-3 rounded-xl bg-warnsoft px-3 py-2.5 text-xs leading-relaxed text-ink">
+        <p className="font-medium">主屏幕上有两枚「钱在哪」？</p>
+        <p className="mt-1 text-sub">
+          iOS 会把不同时间添加的图标当成两个独立 App（数据互不相通）。请只保留一枚：先在<strong>有完整数据</strong>的那枚里导出备份 → 删掉主屏幕上两枚图标 → 用 Safari 打开
+          https://serene899.github.io/money-where/ → 再「添加到主屏幕」一次 → 在新图标里导入刚才的备份。黑底「钱」字多半是旧图标；红色 ¥ 是新图标。
+        </p>
+      </div>
       <Btn
         className="mt-3 w-full"
         onClick={async () => {
@@ -130,37 +161,53 @@ function BackupSection({ data }: { data: AppData }) {
       </div>
 
       <div className="mt-4 border-t border-sep pt-4">
-        <Field label="从备份恢复" hint="选择之前导出的「钱在哪」备份 JSON 文件，先预览再确认">
+        <Field label="从备份恢复" hint="选择之前导出的「钱在哪」备份 JSON；若选文件失败，可改用下方「粘贴备份」">
           <span className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-surface2 px-4 font-medium text-ink active:bg-sep">
             选择备份文件
           </span>
           <input
             type="file"
-            accept="application/json,.json"
+            accept=".json,application/json,text/json,text/plain,text/*"
             className="sr-only"
             onChange={async (e) => {
               const f = e.target.files?.[0];
               e.target.value = '';
-              setIncoming(null);
-              setPreview(null);
-              setDetails(null);
-              setWarnings([]);
-              setErrors([]);
-              setImportCheck(null);
-              setConfirmReplace(false);
-              setPickedName(f?.name ?? '');
               if (!f) return;
-              const r = parseBackup(await f.text());
-              if (!r.ok) return setErrors(r.errors);
-              setIncoming(r.backup);
-              setHasChecksum(r.hasChecksum);
-              setWarnings(r.warnings);
-              setPreview(await previewImport(r.backup));
-              setDetails(await previewImportDetails(r.backup, mode));
+              try {
+                await ingestBackupText(await f.text(), f.name);
+              } catch (err) {
+                setPickedName(f.name);
+                setErrors([errMsg(err) || '无法读取所选文件']);
+              }
             }}
           />
           {pickedName && <span className="mt-1 block truncate text-xs text-faint">已选择：{pickedName}</span>}
         </Field>
+        <button
+          type="button"
+          className="mb-3 min-h-11 text-sm font-medium text-accent"
+          onClick={() => setPasteOpen((v) => !v)}
+        >
+          {pasteOpen ? '收起粘贴备份' : '选文件不行？粘贴备份 JSON…'}
+        </button>
+        {pasteOpen && (
+          <div className="mb-3 rounded-xl bg-surface2 p-3">
+            <p className="text-xs text-sub">把备份文件用「文件」App 打开，全选复制后粘贴到下面（适合两个主屏幕图标之间互导失败时）。</p>
+            <textarea
+              className={`${inputCls} mt-2 min-h-28 font-mono text-xs`}
+              placeholder='{"app":"lifeos.money-where","kind":"full-backup",...}'
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+            />
+            <Btn
+              className="mt-2 w-full"
+              kind="light"
+              onClick={() => void ingestBackupText(pasteText, '粘贴的备份')}
+            >
+              解析粘贴内容
+            </Btn>
+          </div>
+        )}
         {errors.length > 0 && <ErrorText msg={`无法导入：${errors.slice(0, 5).join('；')}${errors.length > 5 ? ` 等 ${errors.length} 个问题` : ''}`} />}
         {incoming && preview && (
           <div className="rounded-xl bg-surface2 p-3 text-sm">
@@ -700,6 +747,7 @@ function StorageSection({ data }: { data: AppData }) {
         <li>• 不连接银行、微信、支付宝，也不需要任何账号密码；交易所为可选只读同步（见上方「交易所同步」，目前支持 OKX）：只有你自己填入只读 API 密钥后才会联网读取余额，密钥只存本机、绝不进入备份导出。</li>
         <li>• 持久化存储：{persisted === null ? '未知' : persisted ? '已开启' : '未开启（建议添加到主屏幕使用，并定期备份）'}{usage && ` · 已用 ${usage}`}</li>
         <li>• 上次完整备份：{lastBackup ? formatDateTime(lastBackup) : '从未'}</li>
+        <li>• 请只保留一枚主屏幕图标；重复添加会产生另一份互不相通的数据。正式地址：https://serene899.github.io/money-where/</li>
       </ul>
       <p className="mt-3 text-xs text-faint">钱在哪 v{APP_VERSION} · LIFEOS 项目 03</p>
     </Card>

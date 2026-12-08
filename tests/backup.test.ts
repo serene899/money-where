@@ -93,6 +93,14 @@ describe('恢复', () => {
     expect((await dst.accounts.get(acc.id))!.balance).toBe('900');
   });
 
+  it('容忍 UTF-8 BOM 与首尾空白（iOS 分享文件常见）', async () => {
+    const raw = JSON.stringify(await exportBackup(src, T0));
+    const bommed = '\uFEFF' + raw + '\n';
+    const p = parseBackup(bommed);
+    expect(p.ok).toBe(true);
+    if (p.ok) expect(p.backup.app).toBe('lifeos.money-where');
+  });
+
   it('拒绝非法或不匹配的文件', async () => {
     expect(parseBackup('not json').ok).toBe(false);
     expect(parseBackup({ app: 'other' }).ok).toBe(false);

@@ -144,10 +144,14 @@ function compareVersions(a: string, b: string): number {
 export function parseBackup(input: string | unknown): ParseResult {
   let obj: unknown = input;
   if (typeof input === 'string') {
+    // iOS「分享/存到文件」有时会在 JSON 前写入 UTF-8 BOM；不剥掉会让 JSON.parse 直接失败，
+    // 表现成「选了文件却上传不上去 / 无法导入」。顺带去掉首尾空白。
+    const text = input.replace(/^﻿/, '').trim();
+    if (!text) return { ok: false, errors: ['文件内容为空'] };
     try {
-      obj = JSON.parse(input);
+      obj = JSON.parse(text);
     } catch {
-      return { ok: false, errors: ['文件不是合法的 JSON'] };
+      return { ok: false, errors: ['文件不是合法的 JSON（若刚从另一枚主屏幕图标导出，请用「粘贴备份」再试，或确认选的是 .json 完整备份）'] };
     }
   }
   const errors: string[] = [];
