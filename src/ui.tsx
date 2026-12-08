@@ -1,7 +1,7 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
 /* 分类色：低饱和、克制（v0.2.0 调低饱和度，避免廉价感） */
-export const CAT_COLORS = ['#0a6e5c', '#3b6ea5', '#5b8c5a', '#8a6d3b', '#a15c5c', '#6b6fa3', '#7a5c8f', '#4f7d7a', '#8c8577', '#5c7a99', '#767676', '#946b54'];
+export const CAT_COLORS = ['#d70015', '#3b6ea5', '#5b8c5a', '#8a6d3b', '#a15c5c', '#6b6fa3', '#7a5c8f', '#4f7d7a', '#8c8577', '#5c7a99', '#767676', '#946b54'];
 
 export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {

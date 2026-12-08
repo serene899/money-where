@@ -88,7 +88,7 @@ export default function App() {
     void backfillAccountPlatforms().catch(() => undefined);
   }, [data]);
 
-  // ---- 底栏对齐阅迹（v0.13.6）：悬浮玻璃胶囊 + 3D 液态指示块（拖动拉伸/倾斜、弹簧吸附）。
+  // ---- 底栏对齐阅迹（v0.13.7）：悬浮玻璃胶囊 + 3D 液态指示块（拖动拉伸/倾斜、弹簧吸附）。
   // 各 Tab 文案/图标/主题青不变；保留 data-tab-pill / data-pill-tab / data-nav-tab 供 e2e。
   const barRef = useRef<HTMLDivElement>(null);
   const [segW, setSegW] = useState(0);

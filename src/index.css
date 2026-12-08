@@ -16,13 +16,13 @@
   --sub: #5c5c61;             /* 次级文字（v0.13.2：原 #6e6e73 对分组底仅 4.54:1 压线，加深至 5.96:1） */
   --faint: #6e6e73;           /* 弱文字（v0.13.2：原 #aeaeb2 对白卡仅 2.21:1、对分组底 1.98:1，远低于小字 4.5:1 线；抬到原 sub 值，白卡 5.07:1 / 分组底 4.54:1 达标） */
   --sep: rgba(60, 60, 67, 0.14); /* 分隔线 */
-  --accent: #0a6e5c;          /* 强调色：克制的深青绿（品牌延续，降低饱和） */
-  --accent-soft: rgba(10, 110, 92, 0.1);
-  --platform-band: rgba(10, 110, 92, 0.07); /* 平台小标题底带（v0.11.1）：极淡主题青，只落标题行、簇视觉成段 */
+  --accent: #d70015;          /* v0.13.7 主题红（顺确认）；收益语义见 --income */
+  --accent-soft: rgba(215, 0, 21, 0.1);
+  --platform-band: rgba(215, 0, 21, 0.07); /* 平台小标题底带：极淡主题红 */
   --danger: #d70015;          /* iOS systemRed（浅色） */
   --danger-soft: rgba(215, 0, 21, 0.07);
   --warn-soft: rgba(255, 159, 10, 0.14);
-  --income: #0a6e5c;
+  --income: #248a3d;            /* 正向/收益绿（与品牌红分离） */
   --expense: #d70015;
   --glass: rgba(249, 249, 250, 0.82); /* 旧令牌保留（兼容） */
   --sheet-bg: #ffffff;
@@ -53,34 +53,34 @@
   --bar-shadow: 0 18px 44px rgba(28, 28, 30, 0.16), 0 3px 10px rgba(28, 28, 30, 0.08);
   --sheet-shadow: 0 -16px 48px rgba(28, 28, 30, 0.2);
   /* 氛围微光：顶部中央 accent 极淡径向光，给玻璃提供可折射的底色 */
-  --glow: radial-gradient(130% 360px at 50% -90px, rgba(10, 110, 92, 0.075), rgba(10, 110, 92, 0) 70%);
+  --glow: radial-gradient(130% 360px at 50% -90px, rgba(215, 0, 21, 0.075), rgba(215, 0, 21, 0) 70%);
   /* 按钮：自上而下的高光渐变 + 柔和彩色阴影 */
-  --btn-primary-bg: linear-gradient(180deg, #0e7d68, #0a6e5c);
-  --btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(10, 110, 92, 0.26);
+  --btn-primary-bg: linear-gradient(180deg, #eb2f3a, #d70015);
+  --btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(215, 0, 21, 0.26);
   --btn-danger-bg: linear-gradient(180deg, #de1224, #d70015);
   --btn-danger-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 20px rgba(215, 0, 21, 0.22);
-  --fab-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -8px 16px rgba(255, 255, 255, 0.12), 0 12px 28px rgba(10, 110, 92, 0.4);
-  --focus-ring: rgba(10, 110, 92, 0.24);
+  --fab-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -8px 16px rgba(255, 255, 255, 0.12), 0 12px 28px rgba(215, 0, 21, 0.4);
+  --focus-ring: rgba(215, 0, 21, 0.24);
   /* —— 底栏滑动药丸（v0.12.1）：不透明柔和青底，只做当前 tab 的底衬；不用任何半透明/滤镜，
      与栏体同守 v0.9.3 结论（实色、零 backdrop-filter）。旧 --lens-* 透镜令牌已整套删除。 */
-  --tab-pill: #dff0eb;
+  --tab-pill: #fde8ea;
   /* —— 选项 chip 未选中底（v0.12.1）：实色浅填充。旧 glass-chip 是半透明白渐变，铺在白色
      Sheet 上等于没底没边（所有者反馈「裸文字看不出能点」）；选项 chip 改走这支实色令牌。 */
   --chip-bg: #f2f2f7;
   --ease-apple: cubic-bezier(0.32, 0.72, 0, 1);
-  /* v0.13.6 底栏 3D 液态指示块（对齐阅迹；折射染色用主题青） */
-  --nav-pill-bg: linear-gradient(180deg, rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0.6) 38%, rgb(255 255 255 / 0.42) 58%, rgb(46 168 140 / 0.18) 100%);
+  /* v0.13.6 底栏 3D 液态指示块（对齐阅迹；折射染色用主题红） */
+  --nav-pill-bg: linear-gradient(180deg, rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0.6) 38%, rgb(255 255 255 / 0.42) 58%, rgb(215 0 21 / 0.16) 100%);
   --nav-pill-shadow:
     inset 0 1px 1px rgb(255 255 255 / 0.95),
     inset 0 0 0 1px rgb(255 255 255 / 0.55),
     inset 1px 0 1px rgb(255 255 255 / 0.5),
     inset -1px 0 1px rgb(255 255 255 / 0.35),
-    inset 0 -7px 13px rgb(46 168 140 / 0.12),
+    inset 0 -7px 13px rgb(215 0 21 / 0.12),
     inset 0 -1px 0 rgb(28 28 30 / 0.08),
     0 10px 24px rgb(28 28 30 / 0.14),
     0 2px 6px rgb(28 28 30 / 0.08);
   --nav-pill-gloss: linear-gradient(180deg, rgb(255 255 255 / 0.8), rgb(255 255 255 / 0) 92%);
-  --nav-pill-caustic: radial-gradient(62% 95% at 50% 100%, rgb(46 168 140 / 0.22), rgb(46 168 140 / 0) 70%);
+  --nav-pill-caustic: radial-gradient(62% 95% at 50% 100%, rgb(215 0 21 / 0.22), rgb(215 0 21 / 0) 70%);
   -webkit-tap-highlight-color: transparent;
 }
 @media (prefers-color-scheme: dark) {
@@ -93,13 +93,13 @@
     --sub: #a1a1a6;
     --faint: #97979f;           /* v0.13.2：原 #636366 对 #1c1c1e 仅 2.84:1；新值对卡面 5.87:1 / 纯黑 7.24:1 / 次级填充 4.81:1 全达标，仍弱于 sub 一档 */
     --sep: rgba(84, 84, 88, 0.55);
-    --accent: #4cc2ab;
-    --accent-soft: rgba(76, 194, 171, 0.14);
-    --platform-band: rgba(76, 194, 171, 0.11); /* 平台小标题底带（v0.11.1，深色略增透明度保可见） */
+    --accent: #ff453a;
+    --accent-soft: rgba(255, 69, 58, 0.14);
+    --platform-band: rgba(255, 69, 58, 0.11);
     --danger: #ff6961;
     --danger-soft: rgba(255, 105, 97, 0.12);
     --warn-soft: rgba(255, 159, 10, 0.16);
-    --income: #4cc2ab;
+    --income: #30d158;
     --expense: #ff6961;
     --glass: rgba(22, 22, 23, 0.82);
     --sheet-bg: #1c1c1e;
@@ -113,19 +113,19 @@
     --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%);
     --ease-spring: cubic-bezier(0.32, 0.72, 0.24, 1);
     --ease-spring-soft: cubic-bezier(0.34, 1.25, 0.4, 1);
-    /* v0.13.6 底栏 3D 液态指示块（深色，主题青） */
-    --nav-pill-bg: linear-gradient(180deg, rgb(152 152 157 / 0.52) 0%, rgb(99 99 102 / 0.34) 38%, rgb(58 58 60 / 0.3) 58%, rgb(76 194 171 / 0.28) 100%);
+    /* v0.13.6 底栏 3D 液态指示块（深色，主题红） */
+    --nav-pill-bg: linear-gradient(180deg, rgb(152 152 157 / 0.52) 0%, rgb(99 99 102 / 0.34) 38%, rgb(58 58 60 / 0.3) 58%, rgb(255 69 58 / 0.28) 100%);
     --nav-pill-shadow:
       inset 0 1px 1px rgb(255 255 255 / 0.45),
       inset 0 0 0 1px rgb(255 255 255 / 0.22),
       inset 1px 0 1px rgb(255 255 255 / 0.18),
       inset -1px 0 1px rgb(255 255 255 / 0.12),
-      inset 0 -7px 13px rgb(76 194 171 / 0.16),
+      inset 0 -7px 13px rgb(255 69 58 / 0.16),
       inset 0 -1px 0 rgb(0 0 0 / 0.35),
       0 10px 24px rgb(0 0 0 / 0.55),
       0 2px 6px rgb(0 0 0 / 0.45);
     --nav-pill-gloss: linear-gradient(180deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 92%);
-    --nav-pill-caustic: radial-gradient(62% 95% at 50% 100%, rgb(76 194 171 / 0.3), rgb(76 194 171 / 0) 70%);
+    --nav-pill-caustic: radial-gradient(62% 95% at 50% 100%, rgb(255 69 58 / 0.3), rgb(255 69 58 / 0) 70%);
     /* —— Liquid Glass 材质（深色：深灰半透明、高光减弱、阴影加深）—— */
     --glass-bar-bg: linear-gradient(180deg, #38383a, #28282a); /* v0.9.3：实色（旧半透明值在深色内容上合成的等效色） */
     --glass-card-bg: linear-gradient(180deg, rgba(46, 46, 48, 0.72), rgba(30, 30, 32, 0.6));
@@ -136,15 +136,15 @@
     --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.35);
     --bar-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 3px 10px rgba(0, 0, 0, 0.42);
     --sheet-shadow: 0 -16px 48px rgba(0, 0, 0, 0.55);
-    --glow: radial-gradient(130% 360px at 50% -90px, rgba(76, 194, 171, 0.05), rgba(76, 194, 171, 0) 70%);
-    --btn-primary-bg: linear-gradient(180deg, #55c7ae, #3fb199);
+    --glow: radial-gradient(130% 360px at 50% -90px, rgba(255, 69, 58, 0.05), rgba(255, 69, 58, 0) 70%);
+    --btn-primary-bg: linear-gradient(180deg, #ff6961, #ff453a);
     --btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 20px rgba(0, 0, 0, 0.35);
     --btn-danger-bg: linear-gradient(180deg, #ff7d75, #ff6961);
     --btn-danger-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(0, 0, 0, 0.35);
     --fab-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -8px 16px rgba(255, 255, 255, 0.1), 0 12px 28px rgba(0, 0, 0, 0.5);
-    --focus-ring: rgba(76, 194, 171, 0.3);
-    /* —— 底栏滑动药丸（v0.12.1，深色）：深青底，在黑底栏体上仍可辨认且不刺眼 —— */
-    --tab-pill: #17352e;
+    --focus-ring: rgba(255, 69, 58, 0.3);
+    /* —— 底栏滑动药丸（v0.12.1，深色）：深红底，在黑底栏体上仍可辨认且不刺眼 —— */
+    --tab-pill: #3a1818;
     /* —— 选项 chip 未选中底（v0.12.1，深色）：Sheet 底是 #1c1c1e，chip 必须更亮一档才成容器 —— */
     --chip-bg: #2c2c2e;
   }
@@ -309,7 +309,7 @@ button, a, [role="button"], .press { touch-action: manipulation; }
   top: 8px;
   height: 50px;
   border-radius: 999px;
-  /* 玻璃透镜（v0.13.3）：基底仍是实色 --tab-pill（浅 #dff0eb / 深 #17352e 不变），
+  /* 玻璃透镜（v0.13.3）：基底仍是实色 --tab-pill（浅 #fde8ea / 深 #3a1818 不变），
      上叠一层自上而下的镜面高光渐变 + rim 环 + 顶部高光线 + 轻投影，成透镜质感；
      滑动曲线换 --ease-spring（App.tsx 内联 transition 同步）。 */
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 55%), var(--tab-pill);
@@ -323,7 +323,7 @@ button, a, [role="button"], .press { touch-action: manipulation; }
   }
 }
 /* 选项 chip 未选中态（v0.12.1）：实色填充 + 一圈 inset 分隔线描边，容器边界在浅/深色下都明确；
-   只用于「选一个」的选项组（账户类型、向导六清单、基金渠道），选中态仍走 .btn-primary 青底白字。
+   只用于「选一个」的选项组（账户类型、向导六清单、基金渠道），选中态仍走 .btn-primary 红底白字。
    .glass-chip 本身不动（顶栏徽标、持仓小标签等展示型 chip 继续用它）。 */
 .chip-option {
   background: var(--chip-bg);

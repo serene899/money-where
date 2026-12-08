@@ -349,7 +349,7 @@ function LifeosSection({ data }: { data: AppData }) {
   const last = data.settings.find((s) => s.key === 'lifeosLastExport')?.value as { exportedAt: number; records: number } | undefined;
   return (
     <Card>
-      <SectionHead glyph="⇧" bg="#0a6e5c">提供给「人生K线图」</SectionHead>
+      <SectionHead glyph="⇧" bg="#d70015">提供给「人生K线图」</SectionHead>
       <p className="mt-1 text-sm text-sub">
         按《LIFEOS 数据交换协议 草案 v0.1.2》生成交换文件，由你手动保存并在人生K线图中导入；本 App 不会自动上传。只含财务事实，不含任何评分；每条记录标记为敏感。
       </p>

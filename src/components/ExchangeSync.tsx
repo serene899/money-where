@@ -47,10 +47,10 @@ export function ExchangePositionsList({ cache }: { cache: ExchangePositionsCache
             <div className="flex min-w-0 items-baseline justify-between gap-3">
               <span className="min-w-0 truncate font-medium">
                 {p.instId}
-                <span className={`ml-2 text-xs font-semibold ${dir === '多' ? 'text-accent' : 'text-danger'}`}>{dir}</span>
+                <span className={`ml-2 text-xs font-semibold ${dir === '多' ? 'text-income' : 'text-danger'}`}>{dir}</span>
                 {p.lever && <span className="ml-1.5 text-xs text-faint">{p.lever}x{p.mgnMode === 'cross' ? ' 全仓' : p.mgnMode === 'isolated' ? ' 逐仓' : ''}</span>}
               </span>
-              <span className={`tabular shrink-0 font-medium ${uplZero ? 'text-faint' : uplNeg ? 'text-danger' : 'text-accent'}`}>
+              <span className={`tabular shrink-0 font-medium ${uplZero ? 'text-faint' : uplNeg ? 'text-danger' : 'text-income'}`}>
                 {uplZero || uplNeg ? '' : '+'}
                 {formatMoney(p.upl, p.ccy || 'USDT')} <span className="text-xs font-normal text-faint">{p.ccy}</span>
               </span>
