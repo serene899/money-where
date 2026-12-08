@@ -1,9 +1,14 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type PointerEvent as PE, type ReactNode } from 'react';
 
 /* 分类色：低饱和、克制（v0.2.0 调低饱和度，避免廉价感） */
 export const CAT_COLORS = ['#d70015', '#3b6ea5', '#5b8c5a', '#8a6d3b', '#a15c5c', '#6b6fa3', '#7a5c8f', '#4f7d7a', '#8c8577', '#5c7a99', '#767676', '#946b54'];
 
 export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const dragYRef = useRef(0);
+  const dragRef = useRef<{ startY: number; lastY: number; lastT: number; active: boolean; vel: number } | null>(null);
+
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
@@ -12,11 +17,72 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
       document.body.style.overflow = prev;
     };
   }, [open]);
+  useEffect(() => {
+    if (!open) {
+      dragYRef.current = 0;
+      setDragY(0);
+      setDragging(false);
+    }
+  }, [open]);
   if (!open) return null;
+
+  const onHandlePointerDown = (e: PE) => {
+    if (e.button > 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    dragRef.current = { startY: e.clientY, lastY: e.clientY, lastT: performance.now(), active: true, vel: 0 };
+    setDragging(true);
+  };
+  const onHandlePointerMove = (e: PE) => {
+    const d = dragRef.current;
+    if (!d?.active) return;
+    const now = performance.now();
+    const dy = Math.max(0, e.clientY - d.startY);
+    const dt = Math.max(1, now - d.lastT);
+    d.vel = (e.clientY - d.lastY) / dt;
+    d.lastY = e.clientY;
+    d.lastT = now;
+    dragYRef.current = dy;
+    setDragY(dy);
+  };
+  const endDrag = () => {
+    const d = dragRef.current;
+    if (!d?.active) return;
+    d.active = false;
+    setDragging(false);
+    const dy = dragYRef.current;
+    if (dy > 120 || d.vel > 0.65) {
+      setDragY(Math.max(dy, 280));
+      window.setTimeout(() => onClose(), 180);
+    } else {
+      dragYRef.current = 0;
+      setDragY(0);
+    }
+  };
+
   return (
-    <div className="sheet-overlay fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={onClose}>
-      <div className="sheet-panel sheet-glass pb-safe max-h-[92vh] w-full max-w-lg overflow-y-auto [-webkit-overflow-scrolling:touch] rounded-t-[32px]" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
-        <div className="sheet-glass-head sticky top-0 z-10 border-b border-sep px-5 pb-3.5">
+    <div
+      className="sheet-overlay fixed inset-0 z-40 flex items-end justify-center bg-black/40"
+      style={{ background: `rgba(0,0,0,${0.4 * Math.max(0.2, 1 - dragY / 420)})` }}
+      onClick={onClose}
+    >
+      <div
+        className="sheet-panel sheet-glass pb-safe max-h-[92vh] w-full max-w-lg overflow-y-auto [-webkit-overflow-scrolling:touch] rounded-t-[32px]"
+        style={{
+          transform: dragY ? `translateY(${dragY}px)` : undefined,
+          transition: dragging ? 'none' : 'transform 0.38s cubic-bezier(0.32, 0.72, 0.24, 1)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={title}
+      >
+        <div
+          className="sheet-glass-head sticky top-0 z-10 border-b border-sep px-5 pb-3.5"
+          style={{ touchAction: 'none' }}
+          onPointerDown={onHandlePointerDown}
+          onPointerMove={onHandlePointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+        >
           <div className="mx-auto mb-2.5 mt-2 h-[5px] w-9 rounded-full bg-faint/50" aria-hidden />
           <div className="flex items-center justify-between">
             <h2 className="line-clamp-2 min-w-0 flex-1 pr-2 text-[17px] font-semibold">{title}</h2>

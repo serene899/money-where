@@ -493,3 +493,27 @@ main > * { animation: rise-in 0.2s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .nav-pill-3d { transition: none !important; }
 }
+
+/* ========== v0.13.9 Deep Apple pass（不动业务/备份；收益仍 --income 绿） ========== */
+.large-title {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.37px;
+  line-height: 1.12;
+}
+.list-row {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 12px 16px;
+  transition: background 0.15s ease, transform 0.18s var(--ease-spring-soft);
+}
+.list-row:active {
+  background: rgba(60, 60, 67, 0.08);
+  transform: scale(0.995);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel { transition: none !important; }
+  .list-row:active { transform: none; }
+}
+
