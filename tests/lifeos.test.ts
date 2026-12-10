@@ -63,7 +63,7 @@ describe('LIFEOS 交换文件 v0.1', () => {
       format: 'lifeos-exchange',
       protocolVersion: '0.1.2',
       sourceApp: 'lifeos.money-where',
-      appVersion: '0.13.9',
+      appVersion: '0.13.10',
       scoringPolicy: 'facts-never-produce-scores',
       timezone: 'Asia/Shanghai',
       synthetic: true,

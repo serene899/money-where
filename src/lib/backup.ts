@@ -141,8 +141,39 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+/**
+ * 读取备份文件内容（v0.13.10）：走 arrayBuffer，按 BOM 识别编码——
+ * UTF-16 LE（FF FE）/ UTF-16 BE（FE FF）（iOS「文件」/「文本编辑」另存时偶见），否则按 UTF-8（UTF-8 BOM 一并去掉）。
+ * 只做解码，不改内容。
+ */
+export function decodeBackupBytes(buf: ArrayBuffer): string {
+  const b = new Uint8Array(buf);
+  if (b.length >= 2 && b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(b.subarray(2));
+  if (b.length >= 2 && b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(b.subarray(2));
+  return new TextDecoder('utf-8').decode(b).replace(/^﻿/, '');
+}
+
+export async function readBackupFileText(file: Blob): Promise<string> {
+  return decodeBackupBytes(await file.arrayBuffer());
+}
+
+/**
+ * v0.13.10：粘贴备份时，iOS 文本框/剪贴板偶发把结尾截断，停在未闭合的 checksum 值里
+ * （如末尾是 `, "checksum": "`）。只针对这一种截断做修复：去掉这段不完整的末尾 checksum 属性，
+ * 补上根对象的 `}`。其他任何截断一律不修。修复后的内容等同于「没有 checksum 的备份」。
+ */
+const TRUNCATED_CHECKSUM_TAIL = /,\s*"checksum"\s*:\s*"[0-9a-fA-F]*\s*$/;
+
+function repairTruncatedChecksumTail(text: string): string | null {
+  if (!TRUNCATED_CHECKSUM_TAIL.test(text)) return null;
+  return text.replace(TRUNCATED_CHECKSUM_TAIL, '\n}');
+}
+
+export const TRUNCATED_CHECKSUM_WARNING = '备份结尾的完整性校验（checksum）被截断，已忽略；其余内容已完整读取并校验（行数计数仍会核对）。请尽量改用「选择备份文件」导入原始文件。';
+
 export function parseBackup(input: string | unknown): ParseResult {
   let obj: unknown = input;
+  let checksumTailCut = false;
   if (typeof input === 'string') {
     // iOS「分享/存到文件」有时会在 JSON 前写入 UTF-8 BOM；不剥掉会让 JSON.parse 直接失败，
     // 表现成「选了文件却上传不上去 / 无法导入」。顺带去掉首尾空白。
@@ -151,11 +182,23 @@ export function parseBackup(input: string | unknown): ParseResult {
     try {
       obj = JSON.parse(text);
     } catch {
-      return { ok: false, errors: ['文件不是合法的 JSON（若刚从另一枚主屏幕图标导出，请用「粘贴备份」再试，或确认选的是 .json 完整备份）'] };
+      const repaired = repairTruncatedChecksumTail(text);
+      let parsed = false;
+      if (repaired !== null) {
+        try {
+          obj = JSON.parse(repaired);
+          parsed = true;
+          checksumTailCut = true;
+        } catch {
+          parsed = false;
+        }
+      }
+      if (!parsed) return { ok: false, errors: ['文件不是合法的 JSON（若刚从另一枚主屏幕图标导出，请用「选择备份文件」再试，或确认选的是 .json 完整备份）'] };
     }
   }
   const errors: string[] = [];
   const warnings: string[] = [];
+  if (checksumTailCut) warnings.push(TRUNCATED_CHECKSUM_WARNING);
   const o = obj as Partial<BackupFile> | null;
   if (!o || typeof o !== 'object') return { ok: false, errors: ['文件内容为空'] };
   if (o.app !== BACKUP_APP) errors.push('不是「钱在哪」的备份文件（app 标识不符）');
@@ -172,6 +215,9 @@ export function parseBackup(input: string | unknown): ParseResult {
   if (typeof o.appVersion === 'string' && compareVersions(o.appVersion, APP_VERSION) > 0)
     warnings.push(`此备份由更新版本的「钱在哪」（v${o.appVersion}）生成，当前为 v${APP_VERSION}，导入前请确认。`);
   const data = o.data as AllData;
+  // v0.13.10：checksum 必须按文件里的原样内容计算。下面会给旧持仓补默认字段（planCycle 等），
+  // 若先补再算，导出时这些字段本来就缺失的合法备份会被误判为「checksum 不符」。
+  const dataAsInFile: unknown = structuredClone(o.data);
   // v0.5.0 之前的旧备份没有 fundHoldings 表：按空数组处理，仍可恢复
   if ((data as unknown as Record<string, unknown>).fundHoldings === undefined) data.fundHoldings = [];
   // v0.6.0 之前的持仓没有 boughtAt 字段：补默认 ''，保证恢复后结构一致
@@ -247,8 +293,10 @@ export function parseBackup(input: string | unknown): ParseResult {
       errors.push('checksum 字段格式异常');
     } else {
       hasChecksum = true;
-      const expected = backupChecksumOf({ schemaVersion: o.schemaVersion as number, exportedAtMs: o.exportedAtMs as number, counts: o.counts, data: o.data });
-      if (expected !== o.checksum) errors.push('完整性校验失败：文件内容与导出时不一致，可能已被修改或损坏（checksum 不符）');
+      const expected = backupChecksumOf({ schemaVersion: o.schemaVersion as number, exportedAtMs: o.exportedAtMs as number, counts: o.counts, data: dataAsInFile });
+      // 兼容：若 checksum 是在补默认字段之后算出的，与补全后的内容比对也能对上；两者都不符才拒绝。
+      const expectedNormalized = backupChecksumOf({ schemaVersion: o.schemaVersion as number, exportedAtMs: o.exportedAtMs as number, counts: o.counts, data: o.data });
+      if (expected !== o.checksum && expectedNormalized !== o.checksum) errors.push('完整性校验失败：文件内容与导出时不一致，可能已被修改或损坏（checksum 不符）');
     }
   }
   if (errors.length) return { ok: false, errors: errors.slice(0, 50) };

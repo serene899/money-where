@@ -6,6 +6,7 @@ import {
   exportBackup,
   parseBackup,
   parsePreImportSnapshot,
+  readBackupFileText,
   PRE_IMPORT_SNAPSHOT_KEY,
   previewImport,
   previewImportDetails,
@@ -162,25 +163,34 @@ function BackupSection({ data }: { data: AppData }) {
 
       <div className="mt-4 border-t border-sep pt-4">
         <Field label="从备份恢复" hint="选择之前导出的「钱在哪」备份 JSON；若选文件失败，可改用下方「粘贴备份」">
-          <span className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-surface2 px-4 font-medium text-ink active:bg-sep">
-            选择备份文件
+          {/* v0.13.10：文件输入不再用 sr-only（clip 隐藏）藏在 label 里，而是透明（opacity:0）精确覆盖在「选择备份文件」按钮上，
+              点击直接落在 input 本身——iOS 主屏幕独立 App 里经 label 转发/被裁剪的文件输入可能打不开或读不到文件。 */}
+          <span className="relative block">
+            <span aria-hidden className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-surface2 px-4 font-medium text-ink active:bg-sep">
+              选择备份文件
+            </span>
+            <input
+              type="file"
+              accept=".json,application/json,application/octet-stream,text/json,text/plain,text/*"
+              aria-label="选择备份文件"
+              className="absolute inset-0 z-10 block h-full w-full cursor-pointer opacity-0"
+              onChange={async (e) => {
+                const input = e.currentTarget;
+                const f = input.files?.[0];
+                if (!f) return;
+                try {
+                  // 先把整个文件读完，再清空 input（清空太早在部分 iOS 版本会让文件引用失效）
+                  const text = await readBackupFileText(f);
+                  await ingestBackupText(text, f.name);
+                } catch (err) {
+                  setPickedName(f.name);
+                  setErrors([errMsg(err) || '无法读取所选文件']);
+                } finally {
+                  input.value = '';
+                }
+              }}
+            />
           </span>
-          <input
-            type="file"
-            accept=".json,application/json,text/json,text/plain,text/*"
-            className="sr-only"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (!f) return;
-              try {
-                await ingestBackupText(await f.text(), f.name);
-              } catch (err) {
-                setPickedName(f.name);
-                setErrors([errMsg(err) || '无法读取所选文件']);
-              }
-            }}
-          />
           {pickedName && <span className="mt-1 block truncate text-xs text-faint">已选择：{pickedName}</span>}
         </Field>
         <button

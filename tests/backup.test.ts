@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadAll, type MoneyDB } from '../src/db';
-import { applyImport, exportBackup, parseBackup, previewImport } from '../src/lib/backup';
+import { applyImport, decodeBackupBytes, exportBackup, parseBackup, previewImport, TRUNCATED_CHECKSUM_WARNING } from '../src/lib/backup';
 import { addCashflow, addCategory, archiveAccount, createAccount, recordBalance, setFxRate, setSetting, updateAccount } from '../src/lib/repo';
 import { DAY, freshDb, T0 } from './helpers';
 
@@ -189,5 +189,105 @@ describe('platform 字段的备份往返（v0.8.3）', () => {
     const parsed = JSON.parse(JSON.stringify(await exportBackup(s2, T0))) as { data: { accounts: Record<string, unknown>[] } };
     parsed.data.accounts[0].platform = 123;
     expect(parseBackup(JSON.stringify(parsed)).ok).toBe(false);
+  });
+});
+
+describe('结尾 checksum 被截断的修复 + 文件解码（v0.13.10）', () => {
+  /** 模拟用户截图：粘贴内容停在 `"checksum": "`，校验码和结尾 } 都没进来 */
+  const cutAtChecksumOpen = (raw: string) => {
+    const i = raw.lastIndexOf('"checksum"');
+    expect(i).toBeGreaterThan(0);
+    return raw.slice(0, raw.indexOf('"', i + '"checksum"'.length) + 1);
+  };
+
+  it('停在 "checksum": " 的粘贴内容：可解析，按无校验信息处理并给出截断警告', async () => {
+    const raw = JSON.stringify(await exportBackup(src, T0), null, 2);
+    const cut = cutAtChecksumOpen(raw);
+    expect(cut.endsWith('"checksum": "')).toBe(true);
+    const p = parseBackup(cut);
+    expect(p.ok).toBe(true);
+    if (p.ok) {
+      expect(p.hasChecksum).toBe(false);
+      expect(p.warnings).toContain(TRUNCATED_CHECKSUM_WARNING);
+      expect(p.backup.data.accounts.length).toBe(3);
+    }
+  });
+
+  it('checksum 值只贴了一半（无闭合引号）也可解析', async () => {
+    const raw = JSON.stringify(await exportBackup(src, T0), null, 2);
+    const cut = cutAtChecksumOpen(raw) + 'ab12';
+    const p = parseBackup(cut);
+    expect(p.ok).toBe(true);
+    if (p.ok) expect(p.hasChecksum).toBe(false);
+  });
+
+  it('其他截断不修复：数据中途截断、checksum 已闭合但缺 }', async () => {
+    const raw = JSON.stringify(await exportBackup(src, T0), null, 2);
+    expect(parseBackup(raw.slice(0, Math.floor(raw.length / 2))).ok).toBe(false);
+    const i = raw.lastIndexOf('"checksum"');
+    const noBrace = raw.slice(0, raw.lastIndexOf('}'));
+    expect(noBrace.slice(i)).toMatch(/"checksum": "[0-9a-f]{64}"\s*$/);
+    expect(parseBackup(noBrace).ok).toBe(false);
+  });
+
+  it('截断修复不放过被改过的内容：计数不一致仍拒绝', async () => {
+    const b = structuredClone(await exportBackup(src, T0));
+    b.counts.accounts += 1;
+    const cut = cutAtChecksumOpen(JSON.stringify(b, null, 2));
+    expect(parseBackup(cut).ok).toBe(false);
+  });
+
+  it('decodeBackupBytes：UTF-8 / UTF-8 BOM / UTF-16 LE BOM / UTF-16 BE BOM', async () => {
+    const raw = JSON.stringify(await exportBackup(src, T0), null, 2);
+    const utf8 = new TextEncoder().encode(raw);
+    const utf8bom = new Uint8Array([0xef, 0xbb, 0xbf, ...utf8]);
+    const le = new Uint8Array(2 + raw.length * 2);
+    le[0] = 0xff;
+    le[1] = 0xfe;
+    const be = new Uint8Array(2 + raw.length * 2);
+    be[0] = 0xfe;
+    be[1] = 0xff;
+    for (let i = 0; i < raw.length; i++) {
+      const c = raw.charCodeAt(i);
+      le[2 + i * 2] = c & 0xff;
+      le[3 + i * 2] = c >> 8;
+      be[2 + i * 2] = c >> 8;
+      be[3 + i * 2] = c & 0xff;
+    }
+    for (const buf of [utf8, utf8bom, le, be]) {
+      const text = decodeBackupBytes(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
+      expect(text).toBe(raw);
+      expect(parseBackup(text).ok).toBe(true);
+    }
+  });
+
+  it('持仓缺少定投计划字段（导出原样）时，完整备份的 checksum 仍通过；被改动仍拒绝', async () => {
+    const b = structuredClone(await exportBackup(src, T0));
+    // 模拟用户真实备份：持仓没有 plan* 字段（记录在定投计划功能之前创建、之后未改过）
+    const accId = b.data.accounts[0].id;
+    b.data.fundHoldings.push({
+      id: 'fh-legacy-1', accountId: accId, code: '161725', name: '虚构指数基金', shares: '100', costAmount: '100', boughtAt: '', channel: '支付宝',
+      lastNav: '', lastNavDate: '', lastChgPct: '', lastValue: '', lastSyncedAt: 0, createdAt: T0, updatedAt: T0,
+    } as unknown as (typeof b.data.fundHoldings)[number]);
+    b.counts.fundHoldings = b.data.fundHoldings.length;
+    const raw = JSON.stringify(b, null, 2);
+    // 重新按原文计算 checksum（模拟导出端原样写出）
+    const { shaJcs } = await import('../src/lib/jcs');
+    const parsed = JSON.parse(raw);
+    parsed.checksum = shaJcs({ schemaVersion: parsed.schemaVersion, exportedAtMs: parsed.exportedAtMs, counts: parsed.counts, data: parsed.data });
+    const p = parseBackup(JSON.stringify(parsed, null, 2));
+    expect(p.ok).toBe(true);
+    if (p.ok) expect(p.hasChecksum).toBe(true);
+    // 截断版同样通过（无 checksum）
+    const i = raw.lastIndexOf('"checksum"');
+    const cut = JSON.stringify(parsed, null, 2);
+    const j = cut.indexOf('"', cut.indexOf('"checksum"') + 10) + 1;
+    expect(i).toBeGreaterThan(0);
+    const q = parseBackup(cut.slice(0, j));
+    expect(q.ok).toBe(true);
+    // 改了内容但保留旧 checksum → 仍然拒绝
+    const tampered = structuredClone(parsed);
+    tampered.data.accounts[0].note = '被改过';
+    expect(parseBackup(JSON.stringify(tampered)).ok).toBe(false);
   });
 });
