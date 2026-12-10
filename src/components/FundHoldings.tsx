@@ -25,11 +25,11 @@ import type { AppData } from '../useData';
 import { Btn, ErrorText, errMsg, Field, inputCls, Sheet, toast } from '../ui';
 import { ChannelPicker, FundEntryForm, type FundEntryApi } from './FundEntryForm';
 
-/** 涨跌色（国内习惯）：涨=红（danger 系）、跌=绿（accent 系）；取整到分后为零 → 中性色 */
+/** 盈亏色（v0.13.11，顺确认）：赚/涨 = 绿（--income）、亏/跌 = 饱和大红（--loss）；取整到分后为零 → 中性色 */
 function profitCls(amount: string): string {
   if (formatAmountRounded(amount) === '0.00') return 'text-faint';
-  if (amount.startsWith('-')) return 'text-accent';
-  return 'text-danger';
+  if (amount.startsWith('-')) return 'text-loss';
+  return 'text-income';
 }
 function signed(amount: string): string {
   // 收益是派生统计，展示时四舍五入到分；取整后为零只显示 0.00，不带正负号

@@ -15,11 +15,11 @@ import { AccountDetailSheet, AccountFormSheet } from './AccountForms';
 import SalaryPlanPage from './SalaryPlan';
 import { CategoryBars, TotalsView } from './Totals';
 
-/** 涨跌色（与基金详情同口径）：涨=红、跌=绿；取整到分后为零 → 中性色（金额一律到分） */
+/** 盈亏色（v0.13.11，顺确认）：赚/涨 = 绿（--income）、亏/跌 = 饱和大红（--loss）；取整到分后为零 → 中性色 */
 function profitCls(amount: string): string {
   if (formatAmountRounded(amount) === '0.00') return 'text-faint';
-  if (amount.startsWith('-')) return 'text-accent';
-  return 'text-danger';
+  if (amount.startsWith('-')) return 'text-loss';
+  return 'text-income';
 }
 function signedProfit(amount: string): string {
   const r = formatAmountRounded(amount);

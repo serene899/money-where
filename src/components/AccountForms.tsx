@@ -1072,7 +1072,7 @@ export function AccountDetailSheet({ account, data, onClose, initialMode = 'view
                   {r.note && r.kind !== 'initial' ? ` · ${r.note}` : ''}
                 </p>
               </div>
-              <span className={`tabular shrink-0 whitespace-nowrap ${zeroDelta ? 'text-faint' : delta.startsWith('-') ? 'text-danger' : 'text-accent'}`}>
+              <span className={`tabular shrink-0 whitespace-nowrap ${zeroDelta ? 'text-faint' : delta.startsWith('-') ? 'text-loss' : 'text-income'}`}>
                 {zeroDelta ? formatMoney('0', r.currency) : `${delta.startsWith('-') ? '' : '+'}${formatMoney(delta, r.currency)}`}
               </span>
             </li>

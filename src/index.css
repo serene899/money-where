@@ -23,6 +23,7 @@
   --danger-soft: rgba(215, 0, 21, 0.07);
   --warn-soft: rgba(255, 159, 10, 0.14);
   --income: #248a3d;            /* 正向/收益绿（与品牌红分离） */
+  --loss: #d70015;              /* v0.13.11 盈亏语义：亏/跌 = 饱和大红（浅色）；删除/警告仍用 --danger */
   --expense: #d70015;
   --glass: rgba(249, 249, 250, 0.82); /* 旧令牌保留（兼容） */
   --sheet-bg: #ffffff;
@@ -100,6 +101,7 @@
     --danger-soft: rgba(255, 105, 97, 0.12);
     --warn-soft: rgba(255, 159, 10, 0.16);
     --income: #30d158;
+    --loss: #ff3b30;              /* v0.13.11 盈亏语义（深色）：黑底上明显的大红，不用偏鲑鱼粉的 --danger #ff6961 */
     --expense: #ff6961;
     --glass: rgba(22, 22, 23, 0.82);
     --sheet-bg: #1c1c1e;
@@ -164,6 +166,7 @@
   --color-dangersoft: var(--danger-soft);
   --color-warnsoft: var(--warn-soft);
   --color-income: var(--income);
+  --color-loss: var(--loss);
   --color-expense: var(--expense);
   --color-glass: var(--glass);
   --color-sheet: var(--sheet-bg);

@@ -29,16 +29,35 @@ import { Btn, Card, downloadText, ErrorText, errMsg, Field, GroupTitle, inputCls
 import { AccountDetailSheet, CategoryEditSheet, CurrencyInput } from './AccountForms';
 import ExchangeSyncSection from './ExchangeSync';
 
-/** 数据页小节标题：iOS 设置式图标块（28px 圆角方块 + 白色字形）+ 标题 */
-function SectionHead({ glyph, bg, children }: { glyph: string; bg: string; children: ReactNode }) {
+/** v0.13.11 数据页瘦身：不再用「彩色图标块 + 卡内粗标题」，分组标题只保留卡片外的小号灰字 GroupTitle（iOS 设置式），
+ *  一个分组只出现一次标题。 */
+
+/**
+ * 可展开说明（v0.13.11）：长段说明默认收起成一行「说明 ›」，点开才展开。
+ * 文案本身不删，只是默认不铺满屏幕。
+ */
+function Explain({ label = '说明', children, className = '' }: { label?: string; children: ReactNode; className?: string }) {
   return (
-    <div className="flex items-center gap-2.5">
-      <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-white" style={{ background: bg }}>
-        {glyph}
-      </span>
-      <h2 className="font-semibold">{children}</h2>
-    </div>
+    <details data-explain className={`group ${className}`}>
+      <summary className="press flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[15px] text-ink [&::-webkit-details-marker]:hidden">
+        <span>{label}</span>
+        <span
+          aria-hidden
+          className="inline-block shrink-0 text-[17px] leading-none text-faint transition-transform duration-200 group-open:rotate-90"
+        >
+          ›
+        </span>
+      </summary>
+      <div className="space-y-2 pb-3 text-xs leading-relaxed text-sub">{children}</div>
+    </details>
   );
+}
+
+/** iOS 设置式行：左侧短标签，右侧值 / ›；整行可点（用在按钮或 label 内） */
+const rowCls = 'press flex min-h-12 w-full min-w-0 items-center justify-between gap-3 py-1.5 text-left text-[15px]';
+
+function Chevron() {
+  return <span aria-hidden className="shrink-0 text-[17px] leading-none text-faint">›</span>;
 }
 
 const TABLE_LABEL: Record<string, string> = {
@@ -114,6 +133,7 @@ function BackupSection({ data }: { data: AppData }) {
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const snapshot = parsePreImportSnapshot(data.settings.find((s) => s.key === PRE_IMPORT_SNAPSHOT_KEY)?.value);
+  const lastBackup = data.settings.find((s) => s.key === 'lastBackupAt')?.value as number | undefined;
 
   async function ingestBackupText(text: string, label: string) {
     setIncoming(null);
@@ -139,35 +159,31 @@ function BackupSection({ data }: { data: AppData }) {
 
   return (
     <Card>
-      <div id="backup-section" className="scroll-mt-24">
-      <SectionHead glyph="⇩" bg="#5e5ce6">备份与恢复</SectionHead>
-      <p className="mt-1 text-sm text-sub">数据只存在这台设备的浏览器里。建议每次大更新后导出一次完整备份，存到“文件”或 iCloud 云盘。备份文件带完整性校验，内容被改动后导入会被拒绝。</p>
-      <div className="mt-3 rounded-xl bg-warnsoft px-3 py-2.5 text-xs leading-relaxed text-ink">
-        <p className="font-medium">主屏幕上有两枚「钱在哪」？</p>
-        <p className="mt-1 text-sub">
-          iOS 会把不同时间添加的图标当成两个独立 App（数据互不相通）。请只保留一枚：先在<strong>有完整数据</strong>的那枚里导出备份 → 删掉主屏幕上两枚图标 → 用 Safari 打开
-          https://serene899.github.io/money-where/ → 再「添加到主屏幕」一次 → 在新图标里导入刚才的备份。黑底「钱」字多半是旧图标；红色 ¥ 是新图标。
-        </p>
-      </div>
-      <Btn
-        className="mt-3 w-full"
-        onClick={async () => {
-          const b = await exportBackup();
-          setFile({ name: backupFileName(), text: JSON.stringify(b, null, 2) });
-        }}
-      >
-        导出完整备份（JSON）
-      </Btn>
-      {file && <FileActions file={file} onDone={() => setFile(null)} onExported={() => void setSetting('lastBackupAt', Date.now())} />}
-      </div>
-
-      <div className="mt-4 border-t border-sep pt-4">
-        <Field label="从备份恢复" hint="选择之前导出的「钱在哪」备份 JSON；若选文件失败，可改用下方「粘贴备份」">
-          {/* v0.13.10：文件输入不再用 sr-only（clip 隐藏）藏在 label 里，而是透明（opacity:0）精确覆盖在「选择备份文件」按钮上，
+      <div id="backup-section" className="scroll-mt-24" />
+      <ul className="rows-inset">
+        <li>
+          <button
+            type="button"
+            data-export-backup
+            className={rowCls}
+            onClick={async () => {
+              const b = await exportBackup();
+              setFile({ name: backupFileName(), text: JSON.stringify(b, null, 2) });
+            }}
+          >
+            <span className="min-w-0 flex-1">导出完整备份（JSON）</span>
+            {lastBackup && <span className="tabular shrink-0 text-xs text-faint">上次 {formatDateTime(lastBackup)}</span>}
+            <Chevron />
+          </button>
+          {file && <div className="pb-3"><FileActions file={file} onDone={() => setFile(null)} onExported={() => void setSetting('lastBackupAt', Date.now())} /></div>}
+        </li>
+        <li>
+          {/* v0.13.11：外观改成 iOS 设置式一行（左标签、右 ›），覆盖方式不变。v0.13.10：文件输入不再用 sr-only（clip 隐藏）藏在 label 里，而是透明（opacity:0）精确覆盖在「选择备份文件」按钮上，
               点击直接落在 input 本身——iOS 主屏幕独立 App 里经 label 转发/被裁剪的文件输入可能打不开或读不到文件。 */}
           <span className="relative block">
-            <span aria-hidden className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-surface2 px-4 font-medium text-ink active:bg-sep">
-              选择备份文件
+            <span aria-hidden className={rowCls}>
+              <span className="min-w-0 flex-1">选择备份文件</span>
+              <Chevron />
             </span>
             <input
               type="file"
@@ -191,15 +207,20 @@ function BackupSection({ data }: { data: AppData }) {
               }}
             />
           </span>
-          {pickedName && <span className="mt-1 block truncate text-xs text-faint">已选择：{pickedName}</span>}
-        </Field>
-        <button
-          type="button"
-          className="mb-3 min-h-11 text-sm font-medium text-accent"
-          onClick={() => setPasteOpen((v) => !v)}
-        >
-          {pasteOpen ? '收起粘贴备份' : '选文件不行？粘贴备份 JSON…'}
-        </button>
+          {pickedName && <span className="block truncate pb-2 text-xs text-faint">已选择：{pickedName}</span>}
+        </li>
+        <li>
+          <button
+            type="button"
+            data-paste-toggle
+            aria-expanded={pasteOpen}
+            className={rowCls}
+            onClick={() => setPasteOpen((v) => !v)}
+          >
+            <span className="min-w-0 flex-1">粘贴备份 JSON</span>
+            <span className="shrink-0 text-xs text-faint">{pasteOpen ? '收起' : '选文件不行时用'}</span>
+            <span aria-hidden className="inline-block shrink-0 text-[17px] leading-none text-faint transition-transform duration-200" style={{ transform: pasteOpen ? 'rotate(90deg)' : 'rotate(0deg)' }}>›</span>
+          </button>
         {pasteOpen && (
           <div className="mb-3 rounded-xl bg-surface2 p-3">
             <p className="text-xs text-sub">把备份文件用「文件」App 打开，全选复制后粘贴到下面（适合两个主屏幕图标之间互导失败时）。</p>
@@ -218,6 +239,9 @@ function BackupSection({ data }: { data: AppData }) {
             </Btn>
           </div>
         )}
+        </li>
+      </ul>
+      <div className="space-y-3 empty:hidden [&>*]:mt-0">
         {errors.length > 0 && <ErrorText msg={`无法导入：${errors.slice(0, 5).join('；')}${errors.length > 5 ? ` 等 ${errors.length} 个问题` : ''}`} />}
         {incoming && preview && (
           <div className="rounded-xl bg-surface2 p-3 text-sm">
@@ -369,6 +393,19 @@ function BackupSection({ data }: { data: AppData }) {
           </div>
         )}
       </div>
+      <ul className="rows-inset border-t border-sep">
+        <li>
+          <Explain label="备份说明">
+            <p>数据只存在这台设备的浏览器里。建议每次大更新后导出一次完整备份，存到“文件”或 iCloud 云盘。备份文件带完整性校验，内容被改动后导入会被拒绝。选择之前导出的「钱在哪」备份 JSON；若选文件失败，可改用「粘贴备份 JSON」。</p>
+            <p className="font-medium text-ink">主屏幕上有两枚「钱在哪」？</p>
+            <p>
+              iOS 会把不同时间添加的图标当成两个独立 App（数据互不相通）。请只保留一枚：先在<strong>有完整数据</strong>的那枚里导出备份 → 删掉主屏幕上两枚图标 → 用 Safari 打开
+              https://serene899.github.io/money-where/ → 再「添加到主屏幕」一次 → 在新图标里导入刚才的备份。黑底「钱」字多半是旧图标；红色 ¥ 是新图标。
+            </p>
+            <p>危险操作提示：「覆盖恢复」在选择备份文件后的预览里，执行前需二次确认，会清空本机全部数据，请先导出一份当前备份。</p>
+          </Explain>
+        </li>
+      </ul>
     </Card>
   );
 }
@@ -377,18 +414,27 @@ function SelfCheckSection({ data }: { data: AppData }) {
   const [issues, setIssues] = useState<SelfCheckIssue[] | null>(null);
   return (
     <Card>
-      <SectionHead glyph="✓" bg="#3b6ea5">数据自检</SectionHead>
-      <p className="mt-1 text-sm text-sub">只读检查数据是否自洽：重复持仓、余额与记录链、持仓合计、孤儿引用、金额格式、汇率与关键设置。只报告问题，不会自动修改任何数据。</p>
-      <Btn
-        kind="light"
-        className="mt-3 w-full"
-        onClick={() => {
-          setIssues(runSelfCheck(data));
-        }}
-      >
-        运行数据自检
-      </Btn>
-      {issues && <SelfCheckResult issues={issues} />}
+      <ul className="rows-inset">
+        <li>
+          <button
+            type="button"
+            data-run-selfcheck
+            className={rowCls}
+            onClick={() => {
+              setIssues(runSelfCheck(data));
+            }}
+          >
+            <span className="min-w-0 flex-1">运行数据自检</span>
+            <Chevron />
+          </button>
+          {issues && <div className="pb-3"><SelfCheckResult issues={issues} /></div>}
+        </li>
+        <li>
+          <Explain>
+            <p>只读检查数据是否自洽：重复持仓、余额与记录链、持仓合计、孤儿引用、金额格式、汇率与关键设置。只报告问题，不会自动修改任何数据。</p>
+          </Explain>
+        </li>
+      </ul>
     </Card>
   );
 }
@@ -406,10 +452,6 @@ function LifeosSection({ data }: { data: AppData }) {
   const last = data.settings.find((s) => s.key === 'lifeosLastExport')?.value as { exportedAt: number; records: number } | undefined;
   return (
     <Card>
-      <SectionHead glyph="⇧" bg="#d70015">提供给「人生K线图」</SectionHead>
-      <p className="mt-1 text-sm text-sub">
-        按《LIFEOS 数据交换协议 草案 v0.1.2》生成交换文件，由你手动保存并在人生K线图中导入；本 App 不会自动上传。只含财务事实，不含任何评分；每条记录标记为敏感。
-      </p>
       <div className="mt-3 space-y-2">
         {LIFEOS_SCOPES.map((s) => (
           <label key={s.scope} className="flex min-h-11 items-start gap-3">
@@ -435,7 +477,6 @@ function LifeosSection({ data }: { data: AppData }) {
           </span>
         </label>
       </div>
-      <p className="mt-2 text-xs text-faint">「资产类别变化」在 v0.1 中没有对应指标，暂以每条记录的账户类别和每日快照的分类构成体现。</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <Field label="开始日期（可选）">
           <input type="date" className={inputCls} value={fromDay} onChange={(e) => setFromDay(e.target.value)} />
@@ -492,6 +533,12 @@ function LifeosSection({ data }: { data: AppData }) {
         </details>
       )}
       {last && <p className="mt-2 text-xs text-faint">上次导出：{formatDateTime(last.exportedAt)}（{last.records} 条）</p>}
+      <div className="mt-2 border-t border-sep">
+        <Explain>
+          <p>按《LIFEOS 数据交换协议 草案 v0.1.2》生成交换文件，由你手动保存并在人生K线图中导入；本 App 不会自动上传。只含财务事实，不含任何评分；每条记录标记为敏感。</p>
+          <p>「资产类别变化」在 v0.1 中没有对应指标，暂以每条记录的账户类别和每日快照的分类构成体现。</p>
+        </Explain>
+      </div>
     </Card>
   );
 }
@@ -518,19 +565,16 @@ function RatesSection({ data }: { data: AppData }) {
   ).notices;
   return (
     <Card>
-      <SectionHead glyph="⇄" bg="#e8890c">汇率（用于折算总额）</SectionHead>
-      <p className="mt-1 text-sm text-sub">总览的总资产会折算成一个数显示：每个币种优先用你手动填写的汇率。手填汇率按填写时记下的基准币种保存，切换显示币种时会自动换算过去用，所以在哪个显示币种下都生效；万一某个币种确实换算不了，这里和总览都会明确提示。其余币种用打开 App 时自动更新的公开汇率。</p>
       {fxNotices.map((n) => (
         <p key={n.currency} className="mt-2 rounded-lg bg-warnsoft px-2 py-1.5 text-xs leading-relaxed">
           ⚠ 汇率提示：{n.message}
         </p>
       ))}
-      {data.fxAuto && <p className="mt-1 text-xs text-faint">自动汇率更新于 {formatDateTime(data.fxAuto.fetchedAt)}（USD 基准，公开数据，12 小时刷新一次）。BTC、ETH 等加密计价没有公开汇率，不会自动折算；USDT 等稳定币按与美元 1:1 锚定折算（见下）。</p>}
+      {data.fxAuto && <p className="text-xs text-faint">自动汇率更新于 {formatDateTime(data.fxAuto.fetchedAt)}（USD 基准，12 小时刷新一次）</p>}
       {anchoredPresent.length > 0 && (
-        <ul className="rows-inset mt-3 text-sm [--rows-inset:40px]">
+        <ul className="rows-inset mt-3 text-sm">
           {anchoredPresent.map((c) => (
             <li key={c} className="flex min-w-0 items-center justify-between gap-3 py-2">
-              <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accentsoft text-sm text-accent">⚓</span>
               <span className="min-w-0 flex-1">
                 {c} ≈ USD（1:1 锚定）
                 <span className="block truncate text-xs text-faint">稳定币按与美元 1:1 借用美元汇率折算计入总资产；想用别的汇率，在上方手动添加 {c} 的汇率即可覆盖。</span>
@@ -573,10 +617,9 @@ function RatesSection({ data }: { data: AppData }) {
         保存汇率
       </Btn>
       {rates.length > 0 && (
-        <ul className="rows-inset mt-3 text-sm [--rows-inset:40px]">
+        <ul className="rows-inset mt-3 text-sm">
           {rates.map((r) => (
             <li key={r.id} className="flex min-w-0 items-center justify-between gap-3 py-2">
-              <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accentsoft text-sm text-accent">⇄</span>
               <span className="min-w-0 flex-1">
                 1 {r.currency} = <b className="tabular">{r.rate}</b> {r.quote}
                 <span className="block truncate text-xs text-faint">
@@ -596,6 +639,10 @@ function RatesSection({ data }: { data: AppData }) {
           ))}
         </ul>
       )}
+      <Explain className="mt-2 border-t border-sep">
+        <p>总览的总资产会折算成一个数显示：每个币种优先用你手动填写的汇率。手填汇率按填写时记下的基准币种保存，切换显示币种时会自动换算过去用，所以在哪个显示币种下都生效；万一某个币种确实换算不了，这里和总览都会明确提示。其余币种用打开 App 时自动更新的公开汇率。</p>
+        <p>BTC、ETH 等加密计价没有公开汇率，不会自动折算；USDT 等稳定币按与美元 1:1 锚定折算。</p>
+      </Explain>
     </Card>
   );
 }
@@ -606,9 +653,7 @@ function CategoriesSection({ data }: { data: AppData }) {
   const sheetCat = deletingCat ?? editingCat;
   return (
     <Card>
-      <SectionHead glyph="▦" bg="#3b6ea5">分类</SectionHead>
-      <p className="mt-1 text-sm leading-relaxed text-sub">全部分类（含内置）都可改名或删除。删除时，使用中的账户会自动改归「其他」，并留一条分类变更记录；「其他」本身不可删除。</p>
-      <ul className="rows-inset mt-2 text-sm [--rows-inset:40px]">
+      <ul className="rows-inset text-sm [--rows-inset:40px]">
         {data.categories.map((c) => {
           const used = data.accounts.filter((a) => a.categoryId === c.id).length;
           return (
@@ -642,6 +687,9 @@ function CategoriesSection({ data }: { data: AppData }) {
           }}
         />
       )}
+      <Explain className="border-t border-sep">
+        <p>全部分类（含内置）都可改名或删除。删除时，使用中的账户会自动改归「其他」，并留一条分类变更记录；「其他」本身不可删除。</p>
+      </Explain>
     </Card>
   );
 }
@@ -673,10 +721,8 @@ function ArchivedSection({ data }: { data: AppData }) {
           className="press flex min-w-0 flex-1 items-center gap-2.5 text-left"
           onClick={toggle}
         >
-          <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-white" style={{ background: '#8e8e93' }}>
-            ↩
-          </span>
-          <span className="font-semibold">已删除账户（{archived.length}）</span>
+          <span className="min-w-0 flex-1 text-[15px]">已删除账户</span>
+          <span className="tabular shrink-0 text-sub">{archived.length}</span>
           <span
             aria-hidden
             className="ml-auto inline-block shrink-0 text-[13px] leading-none text-faint transition-transform duration-200"
@@ -686,8 +732,8 @@ function ArchivedSection({ data }: { data: AppData }) {
           </span>
         </button>
       </div>
-      <p className="mt-1 text-sm text-sub">删除的账户及其全部余额历史都保留在这里，可随时恢复。</p>
-      {archived.length === 0 && <p className="mt-2 text-sm text-faint">还没有已删除的账户。</p>}
+      {expanded && <p className="pb-1 text-xs text-faint">删除的账户及其全部余额历史都保留在这里，可随时恢复。</p>}
+      {expanded && archived.length === 0 && <p className="pb-2 text-sm text-faint">还没有已删除的账户。</p>}
       {expanded && archived.length > 0 && (
         <>
           <input
@@ -708,11 +754,10 @@ function ArchivedSection({ data }: { data: AppData }) {
             </p>
           )}
           {filtered.length === 0 && <p className="mt-2 text-sm text-faint">没有匹配「{query.trim()}」的已删除账户。</p>}
-          <ul data-deleted-list className="rows-inset mt-1 text-sm [--rows-inset:40px]">
+          <ul data-deleted-list className="rows-inset mt-1 text-sm">
             {visible.map((a) => (
               <li key={a.id}>
                 <button type="button" className="press flex w-full min-w-0 items-center gap-3 py-2 text-left" onClick={() => setOpen(a)}>
-                  <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface2 text-sm text-sub">↩</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{displayAccountName(a)}</span>
                     <span className="block text-xs text-faint">删除于 {formatDateTime(a.archivedAt!)}</span>
@@ -751,38 +796,69 @@ function StorageSection({ data }: { data: AppData }) {
   const lastBackup = data.settings.find((s) => s.key === 'lastBackupAt')?.value as number | undefined;
   return (
     <Card>
-      <SectionHead glyph="▣" bg="#5b8c5a">本机存储与隐私</SectionHead>
-      <ul className="mt-2 space-y-1 text-sm text-sub">
-        <li>• 所有数据仅保存在本设备浏览器的 IndexedDB，不上传任何服务器。</li>
-        <li>• 不连接银行、微信、支付宝，也不需要任何账号密码；交易所为可选只读同步（见上方「交易所同步」，目前支持 OKX）：只有你自己填入只读 API 密钥后才会联网读取余额，密钥只存本机、绝不进入备份导出。</li>
-        <li>• 持久化存储：{persisted === null ? '未知' : persisted ? '已开启' : '未开启（建议添加到主屏幕使用，并定期备份）'}{usage && ` · 已用 ${usage}`}</li>
-        <li>• 上次完整备份：{lastBackup ? formatDateTime(lastBackup) : '从未'}</li>
-        <li>• 请只保留一枚主屏幕图标；重复添加会产生另一份互不相通的数据。正式地址：https://serene899.github.io/money-where/</li>
+      <ul className="rows-inset text-[15px]">
+        <li className="flex min-h-12 min-w-0 items-center justify-between gap-3 py-1.5">
+          <span className="shrink-0">数据存储</span>
+          <span className="min-w-0 truncate text-right text-sub">仅本机浏览器</span>
+        </li>
+        <li className="flex min-h-12 min-w-0 items-center justify-between gap-3 py-1.5">
+          <span className="shrink-0">持久化存储</span>
+          <span className="tabular min-w-0 truncate text-right text-sub">
+            {persisted === null ? '未知' : persisted ? '已开启' : '未开启'}
+            {usage && ` · 已用 ${usage}`}
+          </span>
+        </li>
+        <li className="flex min-h-12 min-w-0 items-center justify-between gap-3 py-1.5">
+          <span className="shrink-0">上次完整备份</span>
+          <span className="tabular min-w-0 truncate text-right text-sub">{lastBackup ? formatDateTime(lastBackup) : '从未'}</span>
+        </li>
+        <li>
+          <Explain label="隐私与注意事项">
+            <p>• 所有数据仅保存在本设备浏览器的 IndexedDB，不上传任何服务器。</p>
+            <p>• 不连接银行、微信、支付宝，也不需要任何账号密码；交易所为可选只读同步（见上方「交易所同步」，目前支持 OKX）：只有你自己填入只读 API 密钥后才会联网读取余额，密钥只存本机、绝不进入备份导出。</p>
+            {persisted === false && <p>• 持久化存储未开启：建议添加到主屏幕使用，并定期备份。</p>}
+            <p>• 请只保留一枚主屏幕图标；重复添加会产生另一份互不相通的数据。正式地址：https://serene899.github.io/money-where/</p>
+          </Explain>
+        </li>
       </ul>
-      <p className="mt-3 text-xs text-faint">钱在哪 v{APP_VERSION} · LIFEOS 项目 03</p>
+      <p className="mt-3 text-center text-xs text-faint">钱在哪 v{APP_VERSION} · LIFEOS 项目 03</p>
     </Card>
   );
 }
 
 export default function Settings({ data }: { data: AppData }) {
+  // v0.13.11：iOS 设置式分组——小号灰字分组标题紧贴下方卡片（6px），组与组之间留 28px
   return (
-    <div className="space-y-5">
-      <GroupTitle>备份与恢复</GroupTitle>
-      <BackupSection data={data} />
-      <GroupTitle>数据完整性</GroupTitle>
-      <SelfCheckSection data={data} />
-      <GroupTitle>交易所同步</GroupTitle>
-      <ExchangeSyncSection data={data} />
-      <GroupTitle>数据导出</GroupTitle>
-      <LifeosSection data={data} />
-      <GroupTitle>汇率与分类</GroupTitle>
-      <RatesSection data={data} />
-      <CategoriesSection data={data} />
-      <GroupTitle>已删除账户</GroupTitle>
+    <div className="space-y-7">
+      <section className="space-y-1.5">
+        <GroupTitle>备份与恢复</GroupTitle>
+        <BackupSection data={data} />
+      </section>
+      <section className="space-y-1.5">
+        <GroupTitle>数据自检</GroupTitle>
+        <SelfCheckSection data={data} />
+      </section>
+      <section className="space-y-1.5">
+        <GroupTitle>交易所同步</GroupTitle>
+        <ExchangeSyncSection data={data} />
+      </section>
+      <section className="space-y-1.5">
+        <GroupTitle>提供给「人生K线图」</GroupTitle>
+        <LifeosSection data={data} />
+      </section>
+      <section className="space-y-1.5">
+        <GroupTitle>汇率（用于折算总额）</GroupTitle>
+        <RatesSection data={data} />
+      </section>
+      <section className="space-y-1.5">
+        <GroupTitle>分类</GroupTitle>
+        <CategoriesSection data={data} />
+      </section>
       <ArchivedSection data={data} />
-      <GroupTitle>本机存储</GroupTitle>
-      <StorageSection data={data} />
-      <p className="px-1 pt-1 text-xs leading-relaxed text-faint">危险操作提示：「覆盖恢复」位于上方备份与恢复区内，执行前需二次确认，会清空本机全部数据，请先导出一份当前备份。</p>
+      <section className="space-y-1.5">
+        <GroupTitle>本机存储与隐私</GroupTitle>
+        <StorageSection data={data} />
+      </section>
     </div>
   );
 }

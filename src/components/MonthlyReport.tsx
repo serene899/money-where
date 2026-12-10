@@ -149,7 +149,7 @@ export default function MonthlyReportPage({ data, onClose }: { data: AppData; on
                   {report.summary.totalDiff !== null && (
                     <p className="tabular flex justify-between">
                       <span>计划与实际差额</span>
-                      <span data-report-total-diff className={report.summary.totalDiff.startsWith('-') ? 'text-danger' : 'text-income'}>
+                      <span data-report-total-diff className={report.summary.totalDiff.startsWith('-') ? 'text-loss' : 'text-income'}>
                         {report.summary.totalDiff.startsWith('-') ? '超支 ' : '结余 '}
                         {formatMoney(report.summary.totalDiff.replace('-', ''), SALARY_PLAN_CURRENCY)} CNY
                       </span>

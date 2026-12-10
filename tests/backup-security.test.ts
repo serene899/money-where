@@ -47,7 +47,7 @@ describe('完整性校验与版本识别（第一批 1/3、B-1、B-2）', () => 
   it('新导出的备份带 checksum / appVersion / dbVersion，未改动时校验通过', async () => {
     const b = await exportBackup(src, T0);
     expect(b.checksum).toMatch(/^[0-9a-f]{64}$/);
-    expect(b.appVersion).toBe('0.13.10');
+    expect(b.appVersion).toBe('0.13.11');
     expect(b.dbVersion).toBe(2);
     expect(b.schemaVersion).toBe(1); // 不升：保旧版 App 恢复新备份的兼容
     const p = parseBackup(JSON.stringify(b));

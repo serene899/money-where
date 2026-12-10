@@ -199,7 +199,7 @@ export default function SalaryPlanPage({ onClose }: { onClose: () => void }) {
                 {summary.totalDiff !== null && (
                   <p className="tabular flex justify-between">
                     <span>计划与实际差额</span>
-                    <span className={summary.totalDiff.startsWith('-') ? 'text-danger' : 'text-income'}>
+                    <span className={summary.totalDiff.startsWith('-') ? 'text-loss' : 'text-income'}>
                       {summary.totalDiff.startsWith('-') ? '超支 ' : '结余 '}
                       {formatMoney(summary.totalDiff.replace('-', ''), SALARY_PLAN_CURRENCY)} CNY
                     </span>
@@ -275,7 +275,7 @@ export default function SalaryPlanPage({ onClose }: { onClose: () => void }) {
                         </label>
                       </div>
                       {s?.diff !== null && s !== undefined && (
-                        <p data-item-diff className={`tabular mt-2 text-xs ${s.over ? 'text-danger' : 'text-income'}`}>
+                        <p data-item-diff className={`tabular mt-2 text-xs ${s.over ? 'text-loss' : 'text-income'}`}>
                           {s.over ? `超支 ${formatMoney(s.diff.replace('-', ''), SALARY_PLAN_CURRENCY)} CNY` : `结余 ${formatMoney(s.diff, SALARY_PLAN_CURRENCY)} CNY`}
                         </p>
                       )}

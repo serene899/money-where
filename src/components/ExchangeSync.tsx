@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { formatMoney } from '../lib/decimal';
 import { EXCHANGE_ADAPTERS, PLANNED_EXCHANGES, positionDirectionLabel, type ExchangeAdapter } from '../lib/exchanges';
 import {
@@ -16,18 +16,6 @@ import {
 import { formatDateTime } from '../lib/time';
 import type { AppData } from '../useData';
 import { Btn, Card, ErrorText, errMsg, Field, inputCls, toast } from '../ui';
-
-/** 与 Settings.tsx 同款的小节标题（该组件未导出，这里按相同视觉规格本地实现，避免循环引用） */
-function SectionHead({ glyph, bg, children }: { glyph: string; bg: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-white" style={{ background: bg }}>
-        {glyph}
-      </span>
-      <h2 className="font-semibold">{children}</h2>
-    </div>
-  );
-}
 
 /**
  * 交易所持仓列表（只展示）：数据来自最近一次同步快照，权益里已含未实现盈亏，
@@ -50,7 +38,7 @@ export function ExchangePositionsList({ cache }: { cache: ExchangePositionsCache
                 <span className={`ml-2 text-xs font-semibold ${dir === '多' ? 'text-income' : 'text-danger'}`}>{dir}</span>
                 {p.lever && <span className="ml-1.5 text-xs text-faint">{p.lever}x{p.mgnMode === 'cross' ? ' 全仓' : p.mgnMode === 'isolated' ? ' 逐仓' : ''}</span>}
               </span>
-              <span className={`tabular shrink-0 font-medium ${uplZero ? 'text-faint' : uplNeg ? 'text-danger' : 'text-income'}`}>
+              <span className={`tabular shrink-0 font-medium ${uplZero ? 'text-faint' : uplNeg ? 'text-loss' : 'text-income'}`}>
                 {uplZero || uplNeg ? '' : '+'}
                 {formatMoney(p.upl, p.ccy || 'USDT')} <span className="text-xs font-normal text-faint">{p.ccy}</span>
               </span>
@@ -213,11 +201,7 @@ export default function ExchangeSyncSection({ data }: { data: AppData }) {
 
   return (
     <Card>
-      <SectionHead glyph="⇅" bg="#3b6ea5">交易所同步</SectionHead>
-      <p className="mt-1 text-sm leading-relaxed text-sub">
-        可选功能：在交易所自建<strong>只读</strong> API 密钥、填进来后，打开 App 时自动把该所的账户余额同步进来，合约持仓只展示、不重复计入总资产。本 App 永远不会下单、划转或提币。
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2">
         {EXCHANGE_ADAPTERS.map((a) => {
           const connected = !!parseStoredCredentials(data.settings.find((s) => s.key === exchangeCredentialsKey(a.id))?.value, a);
           return (
@@ -240,6 +224,15 @@ export default function ExchangeSyncSection({ data }: { data: AppData }) {
         ))}
       </div>
       {selected && <AdapterPanel key={selected.id} adapter={selected} data={data} />}
+      <details data-explain className="group mt-2 border-t border-sep">
+        <summary className="press flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[15px] [&::-webkit-details-marker]:hidden">
+          <span>说明</span>
+          <span aria-hidden className="inline-block shrink-0 text-[17px] leading-none text-faint transition-transform duration-200 group-open:rotate-90">›</span>
+        </summary>
+        <p className="pb-1 text-xs leading-relaxed text-sub">
+          可选功能：在交易所自建<strong>只读</strong> API 密钥、填进来后，打开 App 时自动把该所的账户余额同步进来，合约持仓只展示、不重复计入总资产。本 App 永远不会下单、划转或提币。
+        </p>
+      </details>
     </Card>
   );
 }
