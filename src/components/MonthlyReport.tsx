@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { buildIndex, convertTotalsPartial, dailySnapshots, displayAccountName, firstRecordDay, holdingsAt, totalsByCurrency, type DailySnapshot } from '../lib/calc';
 import { formatMoney } from '../lib/decimal';
-import { dailyConvertedTotals, historicalFxRates } from '../lib/fx';
+import { dailyConvertedTotals, effectiveFxRates, historicalFxRates } from '../lib/fx';
 import {
   monthEndAccountBalances,
   monthLastDay,
@@ -10,7 +10,7 @@ import {
   PLAN_ITEM_CLASS_LABELS,
   summarizePlanReport,
 } from '../lib/monthlyReport';
-import { currentMonthKey, monthLabel, parseSalaryPlan, SALARY_PLAN_CURRENCY, salaryPlanKey, shiftMonth } from '../lib/salaryPlan';
+import { currentMonthKey, itemCurrency, monthLabel, parseSalaryPlan, SALARY_PLAN_CURRENCY, salaryPlanKey, shiftMonth } from '../lib/salaryPlan';
 import { dayKey, endOfDay } from '../lib/time';
 import type { AppData } from '../useData';
 import { Card } from '../ui';
@@ -48,7 +48,11 @@ export default function MonthlyReportPage({ data, onClose }: { data: AppData; on
     const p = parseSalaryPlan(data.settings.find((s) => s.key === salaryPlanKey(month))?.value);
     return p && p.month === month ? p : null;
   }, [data.settings, month]);
-  const report = useMemo(() => (plan ? summarizePlanReport(plan) : null), [plan]);
+  const planCnyRates = useMemo(() => {
+    const needed = plan ? plan.items.map(itemCurrency) : [];
+    return effectiveFxRates(data.fxRates, data.fxAuto, SALARY_PLAN_CURRENCY, needed);
+  }, [plan, data.fxRates, data.fxAuto]);
+  const report = useMemo(() => (plan ? summarizePlanReport(plan, planCnyRates) : null), [plan, planCnyRates]);
 
   const ix = useMemo(() => buildIndex(data.accounts, data.balanceRecords, data.accountEvents), [data.accounts, data.balanceRecords, data.accountEvents]);
 
@@ -179,7 +183,7 @@ export default function MonthlyReportPage({ data, onClose }: { data: AppData; on
                         {it.name || '未命名项目'} <span className="ml-1 rounded-full bg-surface2 px-1.5 py-0.5 text-[11px] text-sub">{PLAN_ITEM_CLASS_LABELS[it.cls]}</span>
                       </span>
                       <span className="tabular shrink-0 whitespace-nowrap">
-                        {it.actual === null ? <span className="text-faint">未填</span> : `${formatMoney(it.actual, SALARY_PLAN_CURRENCY)} CNY`}
+                        {it.actual === null ? <span className="text-faint">未填</span> : `${formatMoney(it.actual, it.currency)} ${it.currency}`}
                         {it.shareOfSalary !== null && <span className="ml-1.5 text-xs text-faint">占工资 {it.shareOfSalary}%</span>}
                       </span>
                     </li>

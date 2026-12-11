@@ -4,7 +4,7 @@ import { BACKUP_REMINDER_SNOOZE_KEY, LAST_BACKUP_AT_KEY, shouldShowBackupReminde
 import { clusterExchangeAccounts, COLLAPSED_PLATFORMS_KEY, convertTotalsPartial, currentHoldings, displayAccountName, groupExchangeAccountsByPlatform, parseCollapsedPlatforms, platformClusterTotal, stripPlatformPrefix, totalsByCurrency } from '../lib/calc';
 import { categoryIcon } from '../lib/categoryIcon';
 import { formatAmountRounded, formatMoney, percent, toScaled } from '../lib/decimal';
-import { currentMonthKey, monthLabel, parseSalaryPlan, planSummary, salaryPlanKey } from '../lib/salaryPlan';
+import { currentMonthKey, monthLabel, parseSalaryPlan, planSummary, salaryPlanKey, SALARY_PLAN_CURRENCY, itemCurrency } from '../lib/salaryPlan';
 import { displayCurrencyOptions, effectiveFxRatesDetailed, fxRatesUpdatedAt, isAnchorRate } from '../lib/fx';
 import { getLastQuotes, holdingTodayProfit, overviewHoldingRows, summarizeTodayProfit } from '../lib/funds';
 import { setSetting } from '../lib/repo';
@@ -65,7 +65,6 @@ export default function Overview({ data, onGoBackup }: { data: AppData; onGoBack
     const p = parseSalaryPlan(data.settings.find((s) => s.key === salaryPlanKey(planMonth))?.value);
     return p && p.month === planMonth ? p : null;
   }, [data.settings, planMonth]);
-  const currentPlanSummary = useMemo(() => (currentPlan ? planSummary(currentPlan) : null), [currentPlan]);
   const active = data.accounts.filter((a) => a.archivedAt === null);
   const totals = useMemo(() => totalsByCurrency(currentHoldings(data.accounts)), [data.accounts]);
   // 统一总资产（v0.8.0）：hero 与资产分布卡共用同一个「显示币种」（settings 持久化）。
@@ -76,6 +75,11 @@ export default function Overview({ data, onGoBackup }: { data: AppData; onGoBack
     [data.fxRates, data.fxAuto, display, totals],
   );
   const effRates = eff.rates;
+  const planCnyRates = useMemo(() => {
+    const needed = currentPlan ? currentPlan.items.map(itemCurrency) : [];
+    return effectiveFxRatesDetailed(data.fxRates, data.fxAuto, SALARY_PLAN_CURRENCY, needed).rates;
+  }, [currentPlan, data.fxRates, data.fxAuto]);
+  const currentPlanSummary = useMemo(() => (currentPlan ? planSummary(currentPlan, planCnyRates) : null), [currentPlan, planCnyRates]);
   const unified = useMemo(() => convertTotalsPartial(totals, display, effRates), [totals, display, effRates]);
   const displayOptions = useMemo(() => displayCurrencyOptions([...totals.map((t) => t.currency), display]), [totals, display]);
   // B-4（v0.9.2）：汇率时间只统计真实汇率（手动/自动）；锚定条目不产生时间，无真实时间时整行不显示（不再出现 1970-01-01）
@@ -483,7 +487,7 @@ export default function Overview({ data, onGoBackup }: { data: AppData; onGoBack
         </button>
       )}
       {adding && <AccountFormSheet open data={data} onClose={() => setAdding(false)} />}
-      {planOpen && <SalaryPlanPage onClose={() => setPlanOpen(false)} />}
+      {planOpen && <SalaryPlanPage data={data} onClose={() => setPlanOpen(false)} />}
       {/* 长按操作菜单（v0.13.1）：复用 Sheet 弹层；编辑 = 与点按行相同（开详情），删除 = 以删除确认态开详情（同一确认面板） */}
       {menuAccount && (
         <Sheet open title={displayAccountName(menuAccount)} onClose={() => setMenuAccount(null)}>

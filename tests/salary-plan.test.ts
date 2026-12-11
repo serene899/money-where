@@ -166,3 +166,99 @@ describe('备份包含与恢复', () => {
     expect(restored).toMatchObject({ salary: '5000', items: [{ planned: '410', actual: '400' }] });
   });
 });
+
+describe('分项币种（v0.13.12）', () => {
+  it('旧计划无 currency 字段：解析后按 CNY，落库仍不写 currency', async () => {
+    const d: MoneyDB = await freshDb();
+    const raw = {
+      month: '2026-11',
+      salary: '5000',
+      items: [{ id: 'a', name: '房租', planned: '410', actual: null }],
+      createdAt: T0,
+      updatedAt: T0,
+    };
+    const p = parseSalaryPlan(raw)!;
+    expect(p.items[0].currency).toBeUndefined();
+    const saved = await savePlan(p, d, T0);
+    expect(saved.items[0].currency).toBeUndefined();
+    const row = await d.settings.get(salaryPlanKey('2026-11'));
+    expect((row!.value as SalaryPlan).items[0]).toEqual({ id: 'a', name: '房租', planned: '410', actual: null });
+  });
+
+  it('非法 / CNY currency 归一为缺省；合法外币保留大写', () => {
+    const p = parseSalaryPlan({
+      month: '2026-11',
+      salary: '5000',
+      items: [
+        { id: 'a', name: '房租', planned: '410', actual: null, currency: 'cny' },
+        { id: 'b', name: 'GPT', planned: '20', actual: null, currency: 'usd' },
+        { id: 'c', name: '坏', planned: '1', actual: null, currency: '!' },
+      ],
+      createdAt: 1,
+      updatedAt: 2,
+    })!;
+    expect(p.items[0].currency).toBeUndefined();
+    expect(p.items[1].currency).toBe('USD');
+    expect(p.items[2].currency).toBeUndefined();
+  });
+
+  it('纯 CNY 计划：planSummary 数字与无 currency 时完全一致', () => {
+    const base = plan({ items: [item('a', '410'), item('b', '2000', '1800')] });
+    const withExplicit = {
+      ...base,
+      items: base.items.map((it) => ({ ...it, currency: undefined as string | undefined })),
+    };
+    expect(planSummary(base)).toEqual(planSummary(withExplicit));
+    expect(planSummary(base).missingCurrencies).toEqual([]);
+  });
+
+  it('跨币种：有汇率时折成 CNY 再合计；缺汇率不静默计入', () => {
+    const p = plan({
+      salary: '1000',
+      items: [
+        { id: 'a', name: '房租', planned: '500', actual: null },
+        { id: 'b', name: 'GPT', planned: '20', actual: '20', currency: 'USD' },
+      ],
+    });
+    const rates = [
+      {
+        id: 'r1',
+        currency: 'USD',
+        quote: 'CNY',
+        rate: '7',
+        rateAt: T0,
+        source: '测试',
+        createdAt: T0,
+        updatedAt: T0,
+      },
+    ];
+    const s = planSummary(p, rates);
+    // 500 CNY + 20*7 = 640
+    expect(s.plannedTotal).toBe('640');
+    expect(s.actualTotal).toBe('140');
+    expect(s.unallocated).toBe('360');
+    expect(s.missingCurrencies).toEqual([]);
+    // 单项差额仍按本币
+    expect(s.items[1]).toMatchObject({ diff: '0', over: false });
+
+    const missing = planSummary(p, []);
+    expect(missing.plannedTotal).toBe('500'); // 只有 CNY 计入
+    expect(missing.actualTotal).toBe('0');
+    expect(missing.missingCurrencies).toEqual(['USD']);
+  });
+
+  it('复制上月计划时带上币种、清空实际', async () => {
+    const d: MoneyDB = await freshDb();
+    await savePlan(
+      plan({
+        month: '2026-10',
+        items: [{ id: 'old', name: 'GPT', planned: '20', actual: '20', currency: 'USD' }],
+      }),
+      d,
+      T0,
+    );
+    const copied = await copyFromPrevious('2026-11', d, T0 + 1);
+    expect(copied!.items[0]).toMatchObject({ name: 'GPT', planned: '20', actual: null, currency: 'USD' });
+    expect(copied!.items[0].id).not.toBe('old');
+  });
+});

@@ -9,10 +9,10 @@
  *  - 计划与实际差异直接引用 planSummary，与计划页数字必然一致。
  * 金额一律十进制字符串 + decimal.ts 定点运算，禁止浮点。
  */
-import type { Account } from '../db';
+import type { Account, FxRate } from '../db';
 import { accountStateAt, displayAccountName, type DailySnapshot, type HistoryIndex } from './calc';
 import { addDecimals, percent, subDecimals, toScaled } from './decimal';
-import { planSummary, type PlanSummary, type SalaryPlan } from './salaryPlan';
+import { amountToCny, itemCurrency, planSummary, type PlanSummary, type SalaryPlan } from './salaryPlan';
 import { dayKey } from './time';
 
 export type PlanItemClass = 'consumption' | 'savings' | 'emergency' | 'investment';
@@ -42,7 +42,9 @@ export interface ReportItemRow {
   planned: string;
   /** 实际（月末手填的汇总数）；未填为 null，不当 0 冒充 */
   actual: string | null;
-  /** 实际占工资百分比（1 位小数）；实际未填或工资为 0 时为 null */
+  /** 该项币种（缺省 CNY） */
+  currency: string;
+  /** 实际占工资百分比（1 位小数，按折成 CNY 的实际）；实际未填、缺汇率或工资为 0 时为 null */
   shareOfSalary: string | null;
 }
 
@@ -67,22 +69,33 @@ export interface PlanReportSummary {
   summary: PlanSummary;
 }
 
-/** 计划侧月度汇总（纯函数）。未填的实际不计入任何合计，合计均为「已填部分合计」。 */
-export function summarizePlanReport(plan: SalaryPlan): PlanReportSummary {
-  const summary = planSummary(plan);
-  const classTotal = (cls: PlanItemClass) =>
-    addDecimals(...plan.items.filter((it) => it.actual !== null && classifyPlanItem(it.name) === cls).map((it) => it.actual!));
+/** 计划侧月度汇总（纯函数）。未填的实际不计入任何合计，合计均为「已填部分合计」（折成 CNY）。 */
+export function summarizePlanReport(plan: SalaryPlan, rates: FxRate[] = []): PlanReportSummary {
+  const summary = planSummary(plan, rates);
+  const classTotal = (cls: PlanItemClass) => {
+    const parts: string[] = [];
+    for (const it of plan.items) {
+      if (it.actual === null || classifyPlanItem(it.name) !== cls) continue;
+      const v = amountToCny(it.actual, itemCurrency(it), rates);
+      if (v !== null) parts.push(v);
+    }
+    return addDecimals(...parts);
+  };
   const salaryScaled = toScaled(plan.salary);
   return {
     salary: plan.salary,
-    items: plan.items.map((it) => ({
-      id: it.id,
-      name: it.name,
-      cls: classifyPlanItem(it.name),
-      planned: it.planned,
-      actual: it.actual,
-      shareOfSalary: it.actual === null || salaryScaled === 0n ? null : percent(toScaled(it.actual), salaryScaled),
-    })),
+    items: plan.items.map((it) => {
+      const actualCny = it.actual === null ? null : amountToCny(it.actual, itemCurrency(it), rates);
+      return {
+        id: it.id,
+        name: it.name,
+        cls: classifyPlanItem(it.name),
+        planned: it.planned,
+        actual: it.actual,
+        currency: itemCurrency(it),
+        shareOfSalary: actualCny === null || salaryScaled === 0n ? null : percent(toScaled(actualCny), salaryScaled),
+      };
+    }),
     expenseTotal: classTotal('consumption'),
     savingsTotal: addDecimals(classTotal('savings'), classTotal('emergency')),
     investmentTotal: classTotal('investment'),
