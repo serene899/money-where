@@ -298,7 +298,7 @@ export default function SalaryPlanPage({ data, onClose }: { data: AppData; onClo
                 const cur = itemCurrency(it);
                 return (
                   <Card key={it.id} className="p-4">
-                    <div data-plan-item data-item-id={it.id} data-item-currency={cur}>
+                    <div data-plan-item data-item-id={it.id} data-item-currency-code={cur}>
                       <div className="flex items-center gap-2">
                         <input
                           data-item-name
