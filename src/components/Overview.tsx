@@ -37,28 +37,9 @@ export default function Overview({ data, onGoBackup }: { data: AppData; onGoBack
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
-  // 账户行长按操作菜单（v0.13.1）：长按账户行弹底部操作单（编辑/删除/取消）。
-  // 手势与分类 chip、向导清单的长按是同一套（AccountForms 的 startPress/cancelPress）：
-  // pointerdown 起 500ms 计时，滑动/移开/抬手取消，触发后置 longPressed 吞掉紧随其后的 click（不会误开详情）。
   const [menuAccount, setMenuAccount] = useState<Account | null>(null);
   /** 菜单里点「删除账户」时为 true：详情 Sheet 以删除确认态打开（initialMode='delete'） */
   const [openDelete, setOpenDelete] = useState(false);
-  const rowPressTimer = useRef<number | null>(null);
-  const rowLongPressed = useRef(false);
-  function startRowPress(a: Account) {
-    rowLongPressed.current = false;
-    cancelRowPress();
-    rowPressTimer.current = window.setTimeout(() => {
-      rowLongPressed.current = true;
-      setMenuAccount(a);
-    }, 500);
-  }
-  function cancelRowPress() {
-    if (rowPressTimer.current !== null) {
-      window.clearTimeout(rowPressTimer.current);
-      rowPressTimer.current = null;
-    }
-  }
   // 本月工资分配计划（v0.12.0）：计划存 settings，data.settings 响应式带出，卡片只读汇总、点击进计划页
   const planMonth = currentMonthKey();
   const currentPlan = useMemo(() => {
@@ -115,9 +96,11 @@ export default function Overview({ data, onGoBackup }: { data: AppData; onGoBack
   const [compact, setCompact] = useState(false);
   const compactRef = useRef(false);
   useEffect(() => {
+    const viewport = document.querySelector('main.native-content');
+    if (!viewport) return;
     let raf = 0;
     const apply = () => {
-      const y = window.scrollY;
+      const y = viewport.scrollTop;
       const next = compactRef.current ? y > 120 : y >= 150;
       if (next !== compactRef.current) {
         compactRef.current = next;
@@ -129,9 +112,9 @@ export default function Overview({ data, onGoBackup }: { data: AppData; onGoBack
       raf = requestAnimationFrame(apply);
     };
     apply();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    viewport.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      window.removeEventListener('scroll', onScroll);
+      viewport.removeEventListener('scroll', onScroll);
       cancelAnimationFrame(raf);
     };
   }, []);
@@ -173,19 +156,11 @@ export default function Overview({ data, onGoBackup }: { data: AppData; onGoBack
     const icon = categoryIcon(a.categoryId, data.catName(a.categoryId), data.catColor(a.categoryId));
     return (
       <li key={a.id}>
+        <div className="flex items-center">
         <button
           type="button"
-          className="press no-callout flex min-h-16 w-full min-w-0 items-center gap-3 py-3 text-left"
-          onPointerDown={() => startRowPress(a)}
-          onPointerUp={cancelRowPress}
-          onPointerLeave={cancelRowPress}
-          onPointerMove={cancelRowPress}
-          onContextMenu={(e) => e.preventDefault()}
+          className="press no-callout flex min-h-16 flex-1 min-w-0 items-center gap-3 py-3 text-left"
           onClick={() => {
-            if (rowLongPressed.current) {
-              rowLongPressed.current = false;
-              return;
-            }
             setOpenDelete(false);
             setOpenId(a.id);
           }}
@@ -208,8 +183,10 @@ export default function Overview({ data, onGoBackup }: { data: AppData; onGoBack
             <p className={`tabular text-[15px] font-semibold ${a.balance.startsWith('-') ? 'text-expense' : ''}`}>{formatMoney(a.balance, a.currency)}</p>
             <p className="mt-0.5 text-xs text-faint">{a.currency}</p>
           </div>
-          <span className="shrink-0 text-faint" aria-hidden>›</span>
         </button>
+        <button type="button" className="text-accent font-bold" onClick={() => setMenuAccount(a)}
+          aria-label={`${title} 的操作`}>···</button>
+        </div>
         {rows && (
           <div className="pl-[42px]">
             <div className="hairline" aria-hidden />
@@ -242,6 +219,12 @@ export default function Overview({ data, onGoBackup }: { data: AppData; onGoBack
 
   return (
     <div className="space-y-6">
+      <header className="flex items-center justify-between">
+        <h1 className="large-title">钱在哪</h1>
+        {active.length > 0 && (
+          <button onClick={() => setAdding(true)} className="text-accent font-semibold" aria-label="添加账户">＋ 添加</button>
+        )}
+      </header>
       {showBackupReminder && (
         <div className="glass-card flex items-center gap-2 rounded-[22px] px-4 py-3" role="alert">
           <button type="button" className="press min-w-0 flex-1 text-left text-sm leading-relaxed" onClick={onGoBackup}>
@@ -481,14 +464,9 @@ export default function Overview({ data, onGoBackup }: { data: AppData; onGoBack
         </>
       )}
 
-      {active.length > 0 && (
-        <button onClick={() => setAdding(true)} className="fab-glass press fixed bottom-[calc(env(safe-area-inset-bottom)+94px)] right-5 z-20 flex h-14 w-14 items-center justify-center rounded-full text-3xl text-white" aria-label="添加账户">
-          +
-        </button>
-      )}
       {adding && <AccountFormSheet open data={data} onClose={() => setAdding(false)} />}
       {planOpen && <SalaryPlanPage data={data} onClose={() => setPlanOpen(false)} />}
-      {/* 长按操作菜单（v0.13.1）：复用 Sheet 弹层；编辑 = 与点按行相同（开详情），删除 = 以删除确认态开详情（同一确认面板） */}
+      {/* 账户操作菜单（v0.13.1）：复用 Sheet 弹层；编辑 = 与点按行相同（开详情），删除 = 以删除确认态开详情（同一确认面板） */}
       {menuAccount && (
         <Sheet open title={displayAccountName(menuAccount)} onClose={() => setMenuAccount(null)}>
           <div data-row-menu className="space-y-2 pb-2">

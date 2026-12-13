@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { useData } from './useData';
 import { syncFundHoldings } from './lib/funds';
 import { refreshAutoFxIfStale } from './lib/fx';
@@ -46,10 +46,6 @@ const TABS: { id: Tab; label: string; Icon: ComponentType<{ className?: string }
   { id: 'settings', label: '数据', Icon: SettingsIcon },
 ];
 
-const NAV_PAD = 6; // p-1.5
-const NAV_GAP = 4; // gap-1
-const DRAG_THRESHOLD = 6; // px：超过才算拖动（小于此值走普通点按 click；对齐阅迹）
-
 export default function App() {
   const [tab, setTab] = useState<Tab>('overview');
   const data = useData();
@@ -88,89 +84,12 @@ export default function App() {
     void backfillAccountPlatforms().catch(() => undefined);
   }, [data]);
 
-  // ---- 底栏对齐阅迹（v0.13.7）：悬浮玻璃胶囊 + 3D 液态指示块（拖动拉伸/倾斜、弹簧吸附）。
-  // 各 Tab 文案/图标/主题青不变；保留 data-tab-pill / data-pill-tab / data-nav-tab 供 e2e。
-  const barRef = useRef<HTMLDivElement>(null);
-  const [segW, setSegW] = useState(0);
-  const [drag, setDragState] = useState<{ x: number; stretch: number; skew: number } | null>(null);
-  const dragRef = useRef<{ x: number; stretch: number; skew: number } | null>(null);
-  const [pressed, setPressed] = useState(false);
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-  const suppressClickAt = useRef(0);
-
-  useLayoutEffect(() => {
-    const el = barRef.current;
-    if (!el) return;
-    const measure = () => setSegW(Math.max(0, (el.clientWidth - NAV_PAD * 2 - NAV_GAP * (TABS.length - 1)) / TABS.length));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const step = segW + NAV_GAP;
-  const tabIdx = TABS.findIndex((t) => t.id === tab);
-  const dragging = drag !== null;
-  const pillX = drag ? drag.x : tabIdx * step;
-  const pillStretch = drag ? drag.stretch : 1;
-  const pillSkew = drag ? drag.skew : 0;
-  // 药丸当前所在 tab：静止时是选中项，拖动时按药丸位置就近取整（e2e 与 data-pill-tab 依赖此口径）
-  const pillIdx = segW > 0 && step > 0 ? Math.min(TABS.length - 1, Math.max(0, Math.round(pillX / step))) : tabIdx;
-  const pillTab = TABS[pillIdx];
-
-  function setDrag(v: { x: number; stretch: number; skew: number } | null) {
-    dragRef.current = v;
-    setDragState(v);
-  }
-
-  function onNavPointerDown(e: React.PointerEvent) {
-    if (!segW || e.button > 0) return;
-    setPressed(true);
-    const d = { startX: e.clientX, baseX: TABS.findIndex((t) => t.id === tabRef.current) * step, moved: false, lastX: e.clientX, lastT: performance.now(), skew: 0 };
-    const maxX = (TABS.length - 1) * step;
-    const move = (ev: PointerEvent) => {
-      const dx = ev.clientX - d.startX;
-      if (Math.abs(dx) > DRAG_THRESHOLD) d.moved = true;
-      const now = performance.now();
-      const vel = (ev.clientX - d.lastX) / Math.max(1, now - d.lastT);
-      d.lastX = ev.clientX;
-      d.lastT = now;
-      d.skew = d.skew * 0.55 + Math.min(7, Math.max(-7, vel * 5)) * 0.45;
-      const stretch = 1 + Math.min(1.5, Math.abs(dx) / step) * 0.13;
-      setDrag({ x: Math.min(Math.max(d.baseX + dx, 0), maxX), stretch, skew: d.skew });
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-      setPressed(false);
-      const cur = dragRef.current;
-      setDrag(null);
-      if (d.moved && cur && step > 0) {
-        suppressClickAt.current = Date.now();
-        const target = Math.min(TABS.length - 1, Math.max(0, Math.round(cur.x / step)));
-        if (TABS[target].id !== tabRef.current) setTab(TABS[target].id);
-      }
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-  }
-
-  function onTabClick(id: Tab) {
-    if (Date.now() - suppressClickAt.current < 350) return;
-    setTab(id);
-  }
-
-
   return (
-    <div className="mx-auto flex min-h-full max-w-lg flex-col">
+    <div className="native-shell">
       <ToastHost />
-      {/* 顶部标题栏已删除（v0.13.4，所有者反馈）：原 header.app-bar（h1「钱在哪」+「仅存本机」徽标）
-          及其滚动态玻璃一并移除；它原本以 pt-safe 承担的刘海/灵动岛避让改由 main 的顶部内边距接管
-          （见下 main 的 pt-[calc(env(safe-area-inset-top)+16px)]），三 Tab 共用同一 main，补偿只此一处。 */}
-      <main className="flex-1 px-4 pb-[calc(env(safe-area-inset-bottom)+124px)] pt-[calc(env(safe-area-inset-top)+16px)]">
+      <main key={tab} className="native-content">
+        <div className="mx-auto max-w-lg px-4 py-6">
+          {tab !== 'overview' && <h1 className="large-title mb-4">{tab === 'history' ? '历史' : '数据'}</h1>}
         {!data ? (
           <p className="py-20 text-center text-faint">加载中…</p>
         ) : tab === 'overview' ? (
@@ -187,59 +106,16 @@ export default function App() {
         ) : (
           <Settings data={data} />
         )}
-      </main>
-      <nav
-        className="fixed inset-x-0 z-40"
-        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
-        aria-label="主导航"
-      >
-        <div className="mx-auto max-w-lg px-4">
-          <div
-            ref={barRef}
-            className="glass-pill glass-nav relative flex gap-1 rounded-[999px] p-1.5"
-            style={{ touchAction: 'none' }}
-            onPointerDown={onNavPointerDown}
-          >
-            <div
-              aria-hidden
-              data-tab-pill
-              data-pill-tab={pillTab.id}
-              data-testid="nav-pill"
-              className="nav-pill-3d pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 z-0 rounded-[999px]"
-              style={{
-                width: segW ? segW : undefined,
-                opacity: segW ? 1 : 0,
-                transform: `translateX(${pillX}px) scaleX(${dragging ? pillStretch : pressed ? 1.05 : 1}) scaleY(${dragging ? 1 - (pillStretch - 1) * 0.35 : pressed ? 1.03 : 1}) skewX(${pillSkew}deg)`,
-                filter: dragging || pressed ? 'brightness(1.08)' : undefined,
-                transition: dragging
-                  ? 'none'
-                  : pressed
-                    ? 'transform 0.18s ease-out, filter 0.18s ease-out'
-                    : 'transform 0.38s cubic-bezier(0.32, 0.72, 0.24, 1), filter 0.65s ease-out',
-              }}
-            >
-              <span className="nav-pill-gloss" />
-              <span className="nav-pill-caustic" />
-            </div>
-            {TABS.map((t) => {
-              const activeTab = tab === t.id;
-              const Icon = t.Icon;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  data-nav-tab={t.id}
-                  onClick={() => onTabClick(t.id)}
-                  aria-current={activeTab ? 'page' : undefined}
-                  className={`press relative z-10 flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11.5px] transition-colors ${activeTab ? 'font-semibold text-accent' : 'text-ink/62'}`}
-                >
-                  <Icon className="h-6 w-6" />
-                  <span>{t.label}</span>
-                </button>
-              );
-            })}
-          </div>
         </div>
+      </main>
+      <nav className="native-bar" aria-label="主导航">
+        {TABS.map(({ id, Icon, label }) => (
+          <button key={id} type="button" data-nav-tab={id} onClick={() => setTab(id)}
+            aria-current={tab === id ? 'page' : undefined}>
+            <Icon className="h-6 w-6" />
+            <span>{label}</span>
+          </button>
+        ))}
       </nav>
     </div>
   );

@@ -95,25 +95,7 @@ export function CategorySelect({ data, value, onChange }: { data: AppData; value
   const [name, setName] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [editingCat, setEditingCat] = useState<Category | null>(null);
-  const pressTimer = useRef<number | null>(null);
-  const longPressed = useRef(false);
-
-  // 长按（≈500ms）打开分类编辑；普通点按仍是选中，滑动/移开取消计时，避免误触
-  function startPress(c: Category) {
-    longPressed.current = false;
-    cancelPress();
-    pressTimer.current = window.setTimeout(() => {
-      longPressed.current = true;
-      setEditingCat(c);
-    }, 500);
-  }
-  function cancelPress() {
-    if (pressTimer.current !== null) {
-      window.clearTimeout(pressTimer.current);
-      pressTimer.current = null;
-    }
-  }
-
+  const [managing, setManaging] = useState(false);
   return (
     <div>
       <div className="flex flex-wrap gap-2">
@@ -121,21 +103,10 @@ export function CategorySelect({ data, value, onChange }: { data: AppData; value
           <button
             type="button"
             key={c.id}
-            onPointerDown={() => startPress(c)}
-            onPointerUp={cancelPress}
-            onPointerLeave={cancelPress}
-            onPointerMove={cancelPress}
-            onContextMenu={(e) => e.preventDefault()}
-            onClick={() => {
-              if (longPressed.current) {
-                longPressed.current = false;
-                return;
-              }
-              onChange(c.id);
-            }}
+            onClick={() => managing ? setEditingCat(c) : onChange(c.id)}
             className={`press min-h-11 rounded-full px-3.5 text-sm ${value === c.id ? 'btn-primary text-white' : 'chip-option text-ink'}`}
           >
-            {c.name}
+            {c.name}{managing ? ' · 编辑' : ''}
           </button>
         ))}
         <button type="button" onClick={() => setAdding(!adding)} className="press min-h-11 rounded-full border border-dashed border-faint px-3 text-sm text-sub">
@@ -164,7 +135,10 @@ export function CategorySelect({ data, value, onChange }: { data: AppData; value
         </div>
       )}
       <ErrorText msg={err} />
-      <p className="mt-1.5 text-xs text-faint">长按任一类型可改名或删除（删除时使用中的账户会改归「其他」）。</p>
+      <button type="button" className="text-accent" onClick={() => setManaging(!managing)}>
+        {managing ? '完成' : '管理类型'}
+      </button>
+      <p className="mt-1.5 text-xs text-faint">管理时点按类型可改名或删除（删除时使用中的账户会改归「其他」）。</p>
       {editingCat && (
         <CategoryEditSheet
           key={editingCat.id}
@@ -213,7 +187,7 @@ function wizardKindOf(categoryId: string): WizardKind | null {
 export type WizardListMutateEvent = { type: 'rename' | 'delete' | 'reset'; itemId: string; oldName: string; newName?: string };
 
 /**
- * 选项编辑 Sheet（长按 chip 打开）：改名 / 删除 / 恢复默认清单。
+ * 选项编辑 Sheet（管理模式下点按打开）：改名 / 删除 / 恢复默认清单。
  * 改名口径（Sheet 内明示）：只影响以后新建账户用的选项与拼名；已建账户的名字是当时的记录，不联动。
  */
 function WizardListItemSheet({
@@ -333,8 +307,7 @@ function WizardListItemSheet({
 }
 
 /**
- * 可编辑选项 chips（v0.8.3）：真实选项支持长按（≈500ms，模式同分类 chips）打开编辑 Sheet，
- * 末尾固定一个「自定义…」chip（普通点按，不参与长按）。点按仍是选中，滑动/移开取消长按计时。
+ * 管理模式点按编辑，普通点按选中，保留末尾自定义入口。
  * valueMode：'id' = 选中值存 item.id（交易所平台，改名不断链）；'name' = 选中值存 item.name（其余清单）。
  */
 function EditableWizardChips({
@@ -355,23 +328,7 @@ function EditableWizardChips({
   onMutated: (e: WizardListMutateEvent) => void;
 }) {
   const [editing, setEditing] = useState<WizardListItem | null>(null);
-  const pressTimer = useRef<number | null>(null);
-  const longPressed = useRef(false);
-
-  function startPress(item: WizardListItem) {
-    longPressed.current = false;
-    cancelPress();
-    pressTimer.current = window.setTimeout(() => {
-      longPressed.current = true;
-      setEditing(item);
-    }, 500);
-  }
-  function cancelPress() {
-    if (pressTimer.current !== null) {
-      window.clearTimeout(pressTimer.current);
-      pressTimer.current = null;
-    }
-  }
+  const [managing, setManaging] = useState(false);
   const valOf = (item: WizardListItem) => (valueMode === 'id' ? item.id : item.name);
 
   return (
@@ -381,21 +338,10 @@ function EditableWizardChips({
           <button
             type="button"
             key={item.id}
-            onPointerDown={() => startPress(item)}
-            onPointerUp={cancelPress}
-            onPointerLeave={cancelPress}
-            onPointerMove={cancelPress}
-            onContextMenu={(e) => e.preventDefault()}
-            onClick={() => {
-              if (longPressed.current) {
-                longPressed.current = false;
-                return;
-              }
-              onChange(valOf(item));
-            }}
+            onClick={() => managing ? setEditing(item) : onChange(valOf(item))}
             className={`press min-h-11 rounded-full px-3.5 text-sm ${value === valOf(item) ? 'btn-primary text-white' : 'chip-option text-ink'}`}
           >
-            {item.name}
+            {item.name}{managing ? ' · 编辑' : ''}
           </button>
         ))}
         <button
@@ -406,7 +352,10 @@ function EditableWizardChips({
           自定义…
         </button>
       </div>
-      <p className="mt-1.5 text-xs text-faint">长按任一选项可改名或删除；用「自定义…」填的新选项会被记住，下次直接可选。</p>
+      <button type="button" className="text-accent" onClick={() => setManaging(!managing)}>
+        {managing ? '完成' : '管理选项'}
+      </button>
+      <p className="mt-1.5 text-xs text-faint">管理时点按选项可改名或删除；用「自定义…」填的新选项会被记住，下次直接可选。</p>
       {editing && <WizardListItemSheet key={editing.id} listId={listId} item={editing} dirty={dirty} onClose={() => setEditing(null)} onMutated={onMutated} />}
     </div>
   );
@@ -945,7 +894,7 @@ export function BalanceSheet({ open, onClose, account }: { open: boolean; onClos
 }
 
 export function AccountDetailSheet({ account, data, onClose, initialMode = 'view' }: { account: Account; data: AppData; onClose: () => void; initialMode?: 'view' | 'delete' }) {
-  // initialMode='delete'（v0.13.1）：总览长按菜单的「删除账户」直接以删除确认态打开本 Sheet——
+  // initialMode='delete'（v0.13.1）：总览操作菜单的「删除账户」直接以删除确认态打开本 Sheet——
   // 复用的就是下面 mode==='delete' 的同一确认面板与 archiveAccount，不另造确认、不绕过确认。
   const [mode, setMode] = useState<'view' | 'edit' | 'balance' | 'delete'>(initialMode);
   /** 交易所同步托管的账户（v0.10.0）：syncSource = 平台 id（如 'OKX'）；余额只由同步更新，手动「更新余额」锁定 */
